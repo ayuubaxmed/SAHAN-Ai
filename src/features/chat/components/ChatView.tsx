@@ -94,7 +94,7 @@ export function ChatView({ project }: { project?: Project | null }) {
           template={template}
           onModelChange={setModel}
           onClearTemplate={() => setTemplate(null)}
-          onSend={(text) => c.send(text, model)}
+          onSend={(text, atts) => c.send(text, model, atts)}
           onStop={c.stop}
         />
       </section>

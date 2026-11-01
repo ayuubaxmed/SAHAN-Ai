@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ACCENTS, useAuth, type Settings } from "@/features/auth/AuthProvider";
 import { Avatar } from "@/features/auth/components/Avatar";
 import { Ico } from "@/features/chat/components/Icons";
-import { clearChats, loadChats } from "@/features/chat/storage";
+import { clearChats, loadChatsFull } from "@/features/chat/storage";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 const box = "divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)]";
@@ -214,7 +214,7 @@ function Data() {
   const [msg, setMsg] = useState<string | null>(null);
 
   async function exportData() {
-    const chats = await loadChats(user!.id);
+    const chats = await loadChatsFull(user!.id);
     const blob = new Blob([JSON.stringify({ profile, chats }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

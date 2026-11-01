@@ -20,7 +20,7 @@ const bodySchema = z.object({
     .optional(),
   project: z.object({ name: z.string().max(100), instructions: z.string().max(3000) }).optional(),
   messages: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(12000) }))
+    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(60000), images: z.array(z.string().startsWith("data:image/").max(2_000_000)).max(4).optional() }))
     .min(1)
     .max(50),
 });

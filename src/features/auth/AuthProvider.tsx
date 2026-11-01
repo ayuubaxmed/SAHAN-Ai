@@ -77,10 +77,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    supabase.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       if (!alive) return;
-      setUser(data.user);
-      await load(data.user);
+      const u = data.session?.user ?? null;
+      setUser(u);
+      await load(u);
       if (alive) setReady(true);
     });
 

@@ -1,5 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { CodeBlock } from "./CodeBlock";
+import { FileCard, ZipButton } from "./FileCard";
+import { ImageGen } from "./ImageGen";
 
 function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((p, i) => {
@@ -80,19 +82,46 @@ function TextBlocks({ src }: { src: string }) {
   return <>{out}</>;
 }
 
+const EXT: Record<string, string> = {
+  javascript: "js", js: "js", typescript: "ts", ts: "ts", tsx: "tsx", jsx: "jsx", python: "py", py: "py",
+  html: "html", css: "css", json: "json", bash: "sh", sh: "sh", sql: "sql", java: "java", go: "go",
+  rust: "rs", php: "php", markdown: "md", md: "md", csv: "csv", yaml: "yml", yml: "yml",
+};
+const LONG = 40;
+
 function MarkdownImpl({ content }: { content: string }) {
   const nodes: ReactNode[] = [];
-  const re = /```(\w*)\n([\s\S]*?)(?:```|$)/g;
+  const files: { name: string; content: string }[] = [];
+  const re = /```([^\n`]*)\n([\s\S]*?)(```|$)/g;
   let last = 0;
+  let longN = 0;
   let m: RegExpExecArray | null;
 
   while ((m = re.exec(content)) !== null) {
     if (m.index > last) nodes.push(<TextBlocks key={nodes.length} src={content.slice(last, m.index)} />);
-    nodes.push(<CodeBlock key={nodes.length} lang={m[1]} code={m[2].replace(/\n$/, "")} />);
+    const info = m[1].trim();
+    const code = m[2].replace(/\n$/, "");
+    const closed = m[3] === "```";
+
+    if (info.startsWith("file:")) {
+      const name = info.slice(5).trim() || "file.txt";
+      if (closed) files.push({ name, content: code });
+      nodes.push(<FileCard key={nodes.length} name={name} code={code} writing={!closed} />);
+    } else if (info === "image") {
+      nodes.push(<ImageGen key={nodes.length} prompt={code.trim()} ready={closed} />);
+    } else if (closed && code.split("\n").length > LONG) {
+      longN += 1;
+      const name = `code${longN > 1 ? `-${longN}` : ""}.${EXT[info.toLowerCase()] ?? "txt"}`;
+      files.push({ name, content: code });
+      nodes.push(<FileCard key={nodes.length} name={name} code={code} writing={false} />);
+    } else {
+      nodes.push(<CodeBlock key={nodes.length} lang={info} code={code} />);
+    }
     last = re.lastIndex;
     if (m[0].length === 0) re.lastIndex++;
   }
   if (last < content.length) nodes.push(<TextBlocks key={nodes.length} src={content.slice(last)} />);
+  if (files.length >= 2) nodes.push(<ZipButton key="zip" files={files} />);
 
   return <div className="space-y-3">{nodes}</div>;
 }

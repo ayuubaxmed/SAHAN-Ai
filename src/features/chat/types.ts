@@ -16,6 +16,10 @@ export interface UiSource {
   url: string;
 }
 
+export type Attachment =
+  | { kind: "image"; name: string; thumb: string; full?: string }
+  | { kind: "file"; name: string; size: number; text: string };
+
 export interface UiMessage {
   id: string;
   role: "user" | "assistant";
@@ -25,4 +29,6 @@ export interface UiMessage {
   thinkMs?: number;
   searches?: string[];
   sources?: UiSource[];
+  attachments?: Attachment[];
+  reads?: string[];
 }

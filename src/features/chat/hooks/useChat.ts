@@ -3,10 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import type { Project } from "@/features/projects/types";
-import { loadChats, removeChat, saveChat, type ChatRecord } from "../storage";
-import type { ModelChoice, UiMessage } from "../types";
+import { loadChats, loadMessages, removeChat, saveChat, type ChatRecord } from "../storage";
+import type { Attachment, ModelChoice, UiMessage } from "../types";
 
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+function toApi(m: UiMessage) {
+  const atts = m.attachments ?? [];
+  const files = atts.filter((a): a is Extract<Attachment, { kind: "file" }> => a.kind === "file");
+  const imgs = atts
+    .filter((a): a is Extract<Attachment, { kind: "image" }> => a.kind === "image")
+    .map((a) => a.full ?? a.thumb);
+  let content = m.content;
+  for (const f of files) content += `\n\n[File: ${f.name}]\n${f.text}`;
+  if (!content.trim() && imgs.length) content = "Sharax sawirka.";
+  return { role: m.role, content, ...(imgs.length ? { images: imgs } : {}) };
+}
 
 interface StreamEv {
   t: "provider" | "thinking" | "text" | "error" | "search" | "source";
@@ -104,7 +116,9 @@ export function useChat(project: Project | null) {
       let gotText = false;
       let failed = false;
 
-      setMessages([...history, { id, role: "assistant", content: "" }]);
+      const lastUser = history[history.length - 1];
+      const reads = (lastUser?.attachments ?? []).filter((a) => a.kind === "file").map((a) => a.name);
+      setMessages([...history, { id, role: "assistant", content: "", ...(reads.length ? { reads } : {}) }]);
       setLoading(true);
 
       const controller = new AbortController();
@@ -185,7 +199,7 @@ export function useChat(project: Project | null) {
             personal,
             project: proj,
             search: ctx.current.profile?.settings.webSearch !== false,
-            messages: history.filter((m) => m.content.trim()).slice(-30).map(({ role, content }) => ({ role, content })),
+            messages: history.map(toApi).filter((m) => m.content.trim()).slice(-30),
           }),
           signal: controller.signal,
         });
@@ -236,10 +250,11 @@ export function useChat(project: Project | null) {
   );
 
   const send = useCallback(
-    (text: string, model: ModelChoice) => {
+    (text: string, model: ModelChoice, attachments: Attachment[] = []) => {
       const content = text.trim();
-      if (!content || loading) return;
-      void run([...messages, { id: uid(), role: "user", content }], model);
+      if ((!content && attachments.length === 0) || loading) return;
+      const msg: UiMessage = { id: uid(), role: "user", content, ...(attachments.length ? { attachments } : {}) };
+      void run([...messages, msg], model);
     },
     [messages, loading, run]
   );
@@ -275,13 +290,18 @@ export function useChat(project: Project | null) {
     setLoading(false);
   }, []);
 
-  const openChat = useCallback((id: string) => {
+  const openChat = useCallback(async (id: string) => {
     const rec = chatsRef.current.find((c) => c.id === id);
     if (!rec) return;
     abortRef.current?.abort();
-    setMessages(rec.messages);
-    setActiveId(id);
     setLoading(false);
+    let msgs = rec.messages;
+    if (msgs.length === 0 && ctx.current.userId) {
+      msgs = await loadMessages(id);
+      setChats((prev) => prev.map((c) => (c.id === id ? { ...c, messages: msgs } : c)));
+    }
+    setMessages(msgs);
+    setActiveId(id);
   }, []);
 
   const deleteChat = useCallback(

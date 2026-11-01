@@ -6,14 +6,28 @@ interface Config {
   baseUrl: string;
   apiKey: string;
   model: string;
+  visionModel?: string;
   extraBody?: Record<string, unknown>;
 }
 
 const CONNECT_TIMEOUT_MS = 20_000;
 
+function toWire(m: ChatMessage) {
+  if (!m.images?.length) return { role: m.role, content: m.content };
+  return {
+    role: m.role,
+    content: [
+      { type: "text", text: m.content },
+      ...m.images.map((url) => ({ type: "image_url", image_url: { url } })),
+    ],
+  };
+}
+
 export function createOpenAICompatible(cfg: Config): AIProvider {
   return {
     async *stream(messages: ChatMessage[], extra?: string) {
+      const hasImages = messages.some((m) => m.images?.length);
+      const model = hasImages && cfg.visionModel ? cfg.visionModel : cfg.model;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), CONNECT_TIMEOUT_MS);
       let res: Response;
@@ -21,16 +35,13 @@ export function createOpenAICompatible(cfg: Config): AIProvider {
       try {
         res = await fetch(`${cfg.baseUrl}/chat/completions`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${cfg.apiKey}`,
-          },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
           body: JSON.stringify({
-            model: cfg.model,
+            model,
             stream: true,
-            ...(cfg.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+            ...(model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
             ...cfg.extraBody,
-            messages: [{ role: "system", content: getSystemPrompt(extra) }, ...messages],
+            messages: [{ role: "system", content: getSystemPrompt(extra) }, ...messages.map(toWire)],
           }),
           signal: ctrl.signal,
         });

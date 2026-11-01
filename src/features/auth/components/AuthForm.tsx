@@ -53,6 +53,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [needConfirm, setNeedConfirm] = useState(false);
   const [cool, setCool] = useState(0);
+  const [code, setCode] = useState("");
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("msg") === "verified") {
@@ -101,7 +102,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { username: name.trim() }, emailRedirectTo: redirectTo() },
+        options: { data: { username: name.trim() } },
       });
       setBusy(false);
       if (error) return setError(translate(error.message));
@@ -117,7 +118,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       setBusy(false);
       if (error) {
-        setNeedConfirm(/not confirmed/i.test(error.message));
+        if (/not confirmed/i.test(error.message)) {
+          await getBrowserClient().auth.resend({ type: "signup", email: email.trim() });
+          setError(null);
+          setNotice("Koodh cusub ayaa laguu diray.");
+          setSentTo(email.trim());
+          setCool(30);
+          return;
+        }
         return setError(translate(error.message));
       }
       router.replace("/");
@@ -128,13 +136,24 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   async function resend() {
     const to = sentTo ?? email.trim();
     if (!to || cool > 0) return;
-    const { error } = await getBrowserClient().auth.resend({ type: "signup", email: to, options: { emailRedirectTo: redirectTo() } });
+    const { error } = await getBrowserClient().auth.resend({ type: "signup", email: to });
     if (error) setError(translate(error.message));
     else {
       setError(null);
       setNotice("Email cusub ayaa la diray.");
       setCool(30);
     }
+  }
+
+  async function verify() {
+    if (!sentTo) return;
+    setBusy(true);
+    setError(null);
+    const { error } = await getBrowserClient().auth.verifyOtp({ email: sentTo, token: code, type: "signup" });
+    setBusy(false);
+    if (error) return setError(/expired|invalid/i.test(error.message) ? "Koodhku waa khalad ama wuu dhacay. Dib u dir." : translate(error.message));
+    router.replace("/");
+    router.refresh();
   }
 
   const header = (
@@ -153,18 +172,30 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         {header}
         <main className="flex flex-1 items-center justify-center px-4 pb-16">
           <div className="w-full max-w-sm text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">Hubi email-kaaga</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Geli koodhka</h1>
             <p className="mt-3 text-sm text-[var(--muted)]">
-              Waxaan u dirnay link xaqiijin <span className="text-[var(--fg)]">{sentTo}</span>. Taabo linkiga si aad account-ka u furto.
+              Waxaan koodh u dirnay <span className="text-[var(--fg)]">{sentTo}</span>. Geli koodhka email-kaaga ku jira.
             </p>
-            {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
-            {notice && !error && <p className="mt-4 text-sm text-[var(--muted)]">{notice}</p>}
-            <button onClick={resend} disabled={cool > 0} className="mt-6 h-11 w-full rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-white/5 disabled:opacity-50">
-              {cool > 0 ? `Dib u dir (${cool}s)` : "Dib u dir email-ka"}
+            <input
+              className={`${input} mt-6 text-center text-xl tracking-[0.4em]`}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={8}
+              placeholder="••••••"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            />
+            {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+            {notice && !error && <p className="mt-3 text-sm text-[var(--muted)]">{notice}</p>}
+            <button onClick={verify} disabled={busy || code.length < 6} className="mt-4 h-11 w-full rounded-xl bg-[var(--accent)] text-sm font-medium text-[var(--accent-fg)] disabled:opacity-50">
+              {busy ? "Sug..." : "Xaqiiji"}
             </button>
-            <Link href="/login" className="mt-4 inline-block text-sm text-[var(--muted)] underline underline-offset-4">
-              Dib ugu laabo gelitaanka
-            </Link>
+            <button onClick={resend} disabled={cool > 0} className="mt-3 h-11 w-full rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-white/5 disabled:opacity-50">
+              {cool > 0 ? `Dib u dir koodhka (${cool}s)` : "Dib u dir koodhka"}
+            </button>
+            <button onClick={() => { setSentTo(null); setCode(""); setError(null); }} className="mt-4 text-sm text-[var(--muted)] underline underline-offset-4">
+              Beddel email-ka
+            </button>
           </div>
         </main>
       </div>

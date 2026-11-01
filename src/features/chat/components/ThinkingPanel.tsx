@@ -79,6 +79,9 @@ export function ThinkingPanel({ m, active }: { m: UiMessage; active: boolean }) 
       {open && (
         <div className="mt-2 border-l border-[var(--border)] pl-4">
           <ul className="space-y-1.5">
+            {(m.reads ?? []).map((n, i) => (
+              <Step key={`r${i}`} label={`Waa la akhriyay: ${n}`} state="done" />
+            ))}
             {providers.length === 0 && <Step label="Model-ka waa la helayaa" state="run" />}
             {providers.map((p, i) => (
               <Step

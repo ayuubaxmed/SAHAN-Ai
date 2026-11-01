@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useTypewriter } from "../hooks/useTypewriter";
-import { PROVIDER_LABEL, type UiMessage } from "../types";
+import { formatSize } from "../attachments";
+import { PROVIDER_LABEL, type Attachment, type UiMessage } from "../types";
 import { favicon } from "../favicon";
 import { Ico } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -26,6 +27,35 @@ function CopyButton({ text }: { text: string }) {
     >
       {ok ? <Ico.Check /> : <Ico.Copy />}
     </button>
+  );
+}
+
+function Attachments({ items }: { items: Attachment[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
+        {items.map((a, i) =>
+          a.kind === "image" ? (
+            <button key={i} onClick={() => setOpen(a.full ?? a.thumb)} className="overflow-hidden rounded-xl border border-[var(--border)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={a.thumb} alt={a.name} className="h-28 w-28 object-cover" />
+            </button>
+          ) : (
+            <div key={i} className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm">
+              <span className="max-w-[10rem] truncate">{a.name}</span>
+              <span className="text-xs text-[var(--muted)]">{formatSize(a.size)}</span>
+            </div>
+          )
+        )}
+      </div>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setOpen(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={open} alt="" className="max-h-[90vh] max-w-[95vw] rounded-lg object-contain" />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -70,10 +100,13 @@ export function UserItem({
   }
 
   return (
-    <div className="flex flex-col items-end">
-      <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-white/10 px-4 py-2.5 text-[15px] leading-7">
-        {m.content}
-      </div>
+    <div className="flex flex-col items-end gap-1.5">
+      {m.attachments && m.attachments.length > 0 && <Attachments items={m.attachments} />}
+      {m.content && (
+        <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-white/10 px-4 py-2.5 text-[15px] leading-7">
+          {m.content}
+        </div>
+      )}
       <div className="mt-1 flex gap-1 text-[var(--muted)]">
         <CopyButton text={m.content} />
         {canEdit && (

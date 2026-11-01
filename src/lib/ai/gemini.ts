@@ -27,7 +27,13 @@ export const geminiProvider: AIProvider = {
             model,
             contents: messages.map((m) => ({
               role: m.role === "assistant" ? "model" : "user",
-              parts: [{ text: m.content }],
+              parts: [
+                { text: m.content },
+                ...(m.images ?? []).flatMap((u) => {
+                  const mt = /^data:(.+?);base64,(.+)$/.exec(u);
+                  return mt ? [{ inlineData: { mimeType: mt[1], data: mt[2] } }] : [];
+                }),
+              ],
             })),
             config: {
               systemInstruction: getSystemPrompt(extra),

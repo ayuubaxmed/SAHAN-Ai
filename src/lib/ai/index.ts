@@ -13,6 +13,7 @@ if (process.env.GROQ_API_KEY) {
       baseUrl: "https://api.groq.com/openai/v1",
       apiKey: process.env.GROQ_API_KEY,
       model: process.env.GROQ_MODEL ?? "openai/gpt-oss-120b",
+      visionModel: process.env.GROQ_VISION_MODEL ?? "qwen/qwen3.8-27b",
     }),
   });
 }
