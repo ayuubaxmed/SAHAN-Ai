@@ -1,0 +1,273 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/features/auth/AuthProvider";
+import type { Project } from "@/features/projects/types";
+import { loadChats, removeChat, saveChat, type ChatRecord } from "../storage";
+import type { ModelChoice, UiMessage } from "../types";
+
+const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+interface StreamEv {
+  t: "provider" | "thinking" | "text" | "error";
+  v?: string;
+  name?: string;
+}
+
+export function useChat(project: Project | null) {
+  const { user, profile, ready: authReady } = useAuth();
+  const userId = user?.id ?? null;
+
+  const [messages, setMessages] = useState<UiMessage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [chats, setChats] = useState<ChatRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [activeId, setActiveId] = useState(uid);
+  const abortRef = useRef<AbortController | null>(null);
+  const runId = useRef(0);
+  const titling = useRef(new Set<string>());
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
+  const ctx = useRef({ profile, project, userId });
+  ctx.current = { profile, project, userId };
+
+  useEffect(() => {
+    if (!authReady) return;
+    let alive = true;
+    setLoaded(false);
+    loadChats(userId).then((list) => {
+      if (!alive) return;
+      setChats(list);
+      setLoaded(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [authReady, userId]);
+
+  // keydi chat-ka marka jawaabtu dhammaato
+  useEffect(() => {
+    if (!loaded || loading || messages.length === 0) return;
+    const ex = chatsRef.current.find((c) => c.id === activeId);
+    if (ex && ex.messages === messages) return;
+    const rec: ChatRecord = {
+      id: activeId,
+      title: ex?.title ?? "",
+      updatedAt: Date.now(),
+      messages,
+      projectId: ctx.current.project?.id ?? null,
+    };
+    setChats((prev) => [rec, ...prev.filter((c) => c.id !== activeId)]);
+    void saveChat(ctx.current.userId, rec);
+  }, [messages, loading, activeId, loaded]);
+
+  // ciwaanka AI-ga ayaa sameeya
+  useEffect(() => {
+    if (loading || messages.length < 2) return;
+    const rec = chats.find((c) => c.id === activeId);
+    const last = messages[messages.length - 1];
+    if (!rec || rec.title || titling.current.has(activeId)) return;
+    if (last.role !== "assistant" || !last.content || last.content.startsWith("[")) return;
+
+    titling.current.add(activeId);
+    const id = activeId;
+    const first = messages[0].content;
+    const apply = (title: string) => {
+      const base = chatsRef.current.find((c) => c.id === id);
+      if (!base) return;
+      const next = { ...base, title: title || first.slice(0, 30) };
+      setChats((prev) => prev.map((c) => (c.id === id ? next : c)));
+      void saveChat(ctx.current.userId, next);
+    };
+
+    fetch("/api/title", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: first, answer: last.content.slice(0, 300) }),
+    })
+      .then((r) => r.json())
+      .then((d) => apply(String(d.title ?? "")))
+      .catch(() => apply(""));
+  }, [loading, messages, chats, activeId]);
+
+  const patch = useCallback((id: string, fn: (m: UiMessage) => UiMessage) => {
+    setMessages((prev) => prev.map((m) => (m.id === id ? fn(m) : m)));
+  }, []);
+
+  const run = useCallback(
+    async (history: UiMessage[], model: ModelChoice) => {
+      const id = uid();
+      const myRun = ++runId.current;
+      const startedAt = Date.now();
+      let gotText = false;
+      let failed = false;
+
+      setMessages([...history, { id, role: "assistant", content: "" }]);
+      setLoading(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const s = ctx.current.profile?.settings;
+      const mem = s?.memory !== false;
+      const personal = s
+        ? {
+            nickname: mem ? s.nickname : undefined,
+            occupation: mem ? s.occupation : undefined,
+            about: mem ? s.about : undefined,
+            instructions: s.instructions,
+            tone: s.tone,
+            language: s.language,
+          }
+        : undefined;
+      const proj = ctx.current.project
+        ? { name: ctx.current.project.name, instructions: ctx.current.project.instructions }
+        : undefined;
+
+      const handle = (ev: StreamEv) => {
+        if (ev.t === "provider") {
+          patch(id, (m) => ({ ...m, providers: [...(m.providers ?? []), ev.name ?? ""], thinking: "" }));
+        } else if (ev.t === "thinking") {
+          patch(id, (m) => ({ ...m, thinking: (m.thinking ?? "") + (ev.v ?? "") }));
+        } else if (ev.t === "text") {
+          const first = !gotText;
+          gotText = true;
+          patch(id, (m) => ({
+            ...m,
+            content: m.content + (ev.v ?? ""),
+            thinkMs: first ? Date.now() - startedAt : m.thinkMs,
+          }));
+        } else if (ev.t === "error") {
+          failed = true;
+          if (!gotText) patch(id, (m) => ({ ...m, content: `[${ev.v ?? "Cilad"}]` }));
+        }
+      };
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            personal,
+            project: proj,
+            messages: history.filter((m) => m.content.trim()).map(({ role, content }) => ({ role, content })),
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          const data = await res.json().catch(() => null);
+          throw new Error(data?.error ?? `HTTP ${res.status}`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() ?? "";
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            try {
+              handle(JSON.parse(line) as StreamEv);
+            } catch {
+              /* sadar jaban */
+            }
+          }
+        }
+
+        if (!gotText && !failed) {
+          patch(id, (m) => ({ ...m, content: "[Jawaab madhan. Isku day mar kale.]" }));
+        }
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        const msg = err instanceof Error ? err.message : "Cilad aan la garanayn";
+        patch(id, (m) => ({ ...m, content: m.content || `[${msg}]` }));
+      } finally {
+        if (runId.current === myRun) setLoading(false);
+      }
+    },
+    [patch]
+  );
+
+  const send = useCallback(
+    (text: string, model: ModelChoice) => {
+      const content = text.trim();
+      if (!content || loading) return;
+      void run([...messages, { id: uid(), role: "user", content }], model);
+    },
+    [messages, loading, run]
+  );
+
+  const retry = useCallback(
+    (assistantId: string, model: ModelChoice) => {
+      if (loading) return;
+      const idx = messages.findIndex((m) => m.id === assistantId);
+      if (idx <= 0) return;
+      void run(messages.slice(0, idx), model);
+    },
+    [messages, loading, run]
+  );
+
+  const edit = useCallback(
+    (userMsgId: string, text: string, model: ModelChoice) => {
+      const content = text.trim();
+      if (!content) return;
+      const idx = messages.findIndex((m) => m.id === userMsgId);
+      if (idx < 0) return;
+      abortRef.current?.abort();
+      void run([...messages.slice(0, idx), { ...messages[idx], content }], model);
+    },
+    [messages, run]
+  );
+
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
+  const newChat = useCallback(() => {
+    abortRef.current?.abort();
+    setMessages([]);
+    setActiveId(uid());
+    setLoading(false);
+  }, []);
+
+  const openChat = useCallback((id: string) => {
+    const rec = chatsRef.current.find((c) => c.id === id);
+    if (!rec) return;
+    abortRef.current?.abort();
+    setMessages(rec.messages);
+    setActiveId(id);
+    setLoading(false);
+  }, []);
+
+  const deleteChat = useCallback(
+    (id: string) => {
+      setChats((prev) => prev.filter((c) => c.id !== id));
+      void removeChat(ctx.current.userId, id);
+      if (id === activeId) newChat();
+    },
+    [activeId, newChat]
+  );
+
+  const pid = project?.id ?? null;
+  const visible = chats.filter((c) => (c.projectId ?? null) === pid);
+
+  return {
+    messages,
+    loading,
+    chats: visible,
+    activeId,
+    ready: authReady && loaded,
+    send,
+    retry,
+    edit,
+    stop,
+    newChat,
+    openChat,
+    deleteChat,
+  };
+}

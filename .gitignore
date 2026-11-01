@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+.env.local
+dev.log
+*.zip
+.vercel
+next-env.d.ts
