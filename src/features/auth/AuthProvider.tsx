@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { isVerified, REQUIRE_VERIFIED } from "@/lib/verify";
 
 export interface Settings {
   tone?: "default" | "friendly" | "concise" | "professional";
@@ -39,6 +40,7 @@ interface Ctx {
   profile: Profile | null;
   ready: boolean;
   configured: boolean;
+  needsVerify: boolean;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
   updateUsername: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -79,7 +81,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     supabase.auth.getSession().then(async ({ data }) => {
       if (!alive) return;
-      const u = data.session?.user ?? null;
+      let u = data.session?.user ?? null;
+      if (u && REQUIRE_VERIFIED && !isVerified(u)) {
+        const fresh = (await supabase.auth.getUser()).data.user;
+        if (fresh) u = fresh;
+      }
       setUser(u);
       await load(u);
       if (alive) setReady(true);
@@ -142,9 +148,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
   }, []);
 
+  const needsVerify = REQUIRE_VERIFIED && !!user && !isVerified(user);
+
   const value = useMemo(
-    () => ({ user, profile, ready, configured, updateSettings, updateUsername, signOut }),
-    [user, profile, ready, configured, updateSettings, updateUsername, signOut]
+    () => ({ user, profile, ready, configured, needsVerify, updateSettings, updateUsername, signOut }),
+    [user, profile, ready, configured, needsVerify, updateSettings, updateUsername, signOut]
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

@@ -5,6 +5,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { formatSize, readFile, readImage } from "../attachments";
 import type { Template } from "../templates";
 import { MODEL_OPTIONS, type Attachment, type ModelChoice } from "../types";
+import { startRecording, transcribe } from "../voice";
 import { Ico } from "./Icons";
 
 interface Props {
@@ -26,6 +27,16 @@ export function ChatInput({ loading, model, template, onModelChange, onClearTemp
   const [atts, setAtts] = useState<Attachment[]>([]);
   const [reading, setReading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [secs, setSecs] = useState(0);
+  const recRef = useRef<Awaited<ReturnType<typeof startRecording>> | null>(null);
+
+  useEffect(() => {
+    if (!recording) return;
+    setSecs(0);
+    const t = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [recording]);
   const ref = useRef<HTMLTextAreaElement>(null);
   const imgRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -58,6 +69,40 @@ export function ChatInput({ loading, model, template, onModelChange, onClearTemp
     const all = [...atts, ...out].filter((a) => a.kind !== "image" || ++imgs <= 4).slice(0, 6);
     if (imgs > 4) setErr("Ugu badnaan 4 sawir.");
     setAtts(all);
+    setReading(false);
+  }
+
+  async function startRec() {
+    setErr(null);
+    try {
+      recRef.current = await startRecording();
+      setRecording(true);
+    } catch {
+      setErr("Makarafoonka lama furi karo. Ogolow ogolaanshaha browser-ka.");
+    }
+  }
+
+  function cancelRec() {
+    recRef.current?.cancel();
+    recRef.current = null;
+    setRecording(false);
+  }
+
+  async function finishRec() {
+    const rec = recRef.current;
+    if (!rec) return;
+    recRef.current = null;
+    setRecording(false);
+    setReading(true);
+    try {
+      const blob = await rec.stop();
+      const lang = profile?.settings.language === "so" ? "so" : profile?.settings.language === "en" ? "en" : "auto";
+      const t = await transcribe(blob, lang);
+      if (t) setValue((v) => (v ? `${v} ${t}` : t));
+      else setErr("Codka lama maqlin. Isku day mar kale.");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Codka lama beddeli karo.");
+    }
     setReading(false);
   }
 
@@ -180,9 +225,26 @@ export function ChatInput({ loading, model, template, onModelChange, onClearTemp
             )}
           </div>
 
-          {loading ? (
+          {recording ? (
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 text-xs text-red-400">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+                {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+              </span>
+              <button onClick={cancelRec} title="Jooji" className="rounded-full p-2 text-[var(--muted)] hover:bg-white/10">
+                <Ico.Close />
+              </button>
+              <button onClick={finishRec} title="Dhammee" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
+                <Ico.Check />
+              </button>
+            </div>
+          ) : loading ? (
             <button onClick={onStop} title="Jooji" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
               <Ico.Stop />
+            </button>
+          ) : !canSend && !template ? (
+            <button onClick={startRec} title="Ku hadal" className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
+              <Ico.Mic />
             </button>
           ) : (
             <button

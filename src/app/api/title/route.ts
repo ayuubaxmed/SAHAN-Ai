@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ai } from "@/lib/ai";
+import { requireUser } from "@/lib/auth-server";
 import { isRateLimited } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -10,6 +11,8 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const auth = await requireUser();
+  if (!auth.ok) return Response.json({ title: "" }, { status: auth.status });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   if (isRateLimited(`title:${ip}`)) return Response.json({ title: "" });
 

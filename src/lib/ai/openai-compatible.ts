@@ -7,6 +7,7 @@ interface Config {
   apiKey: string;
   model: string;
   visionModel?: string;
+  headers?: Record<string, string>;
   extraBody?: Record<string, unknown>;
 }
 
@@ -35,7 +36,7 @@ export function createOpenAICompatible(cfg: Config): AIProvider {
       try {
         res = await fetch(`${cfg.baseUrl}/chat/completions`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}`, ...cfg.headers },
           body: JSON.stringify({
             model,
             stream: true,

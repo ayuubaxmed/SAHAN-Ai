@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { ai } from "@/lib/ai";
+import { requireUser } from "@/lib/auth-server";
 import { isRateLimited } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const bodySchema = z.object({
-  model: z.enum(["auto", "groq", "gemini"]).optional(),
+  model: z.enum(["auto", "groq", "deepseek", "free", "gemini"]).optional(),
   search: z.boolean().optional(),
   personal: z
     .object({
@@ -47,8 +48,10 @@ function buildExtra({ personal: p, project }: Pick<Body, "personal" | "project">
 }
 
 export async function POST(req: Request) {
+  const auth = await requireUser();
+  if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (isRateLimited(ip)) {
+  if (isRateLimited(auth.user?.id ?? ip)) {
     return Response.json({ error: "Codsiyo aad u badan. Sug daqiiqad." }, { status: 429 });
   }
 

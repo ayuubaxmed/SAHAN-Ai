@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTypewriter } from "../hooks/useTypewriter";
 import { formatSize } from "../attachments";
+import { speakText, stopSpeaking } from "../voice";
 import { PROVIDER_LABEL, type Attachment, type UiMessage } from "../types";
 import { favicon } from "../favicon";
 import { Ico } from "./Icons";
@@ -138,6 +139,8 @@ export function AssistantItem({
   onTyping?: (t: boolean) => void;
 }) {
   const { text, typing } = useTypewriter(m.content);
+  const [speaking, setSpeaking] = useState(false);
+  const [speakErr, setSpeakErr] = useState<string | null>(null);
   useEffect(() => {
     onTyping?.(typing);
     return () => onTyping?.(false);
@@ -181,6 +184,29 @@ export function AssistantItem({
           >
             <Ico.Retry />
           </button>
+          <button
+            title={speaking ? "Jooji codka" : "Dhegayso"}
+            onClick={async () => {
+              if (speaking) {
+                stopSpeaking();
+                setSpeaking(false);
+                return;
+              }
+              setSpeakErr(null);
+              setSpeaking(true);
+              try {
+                await speakText(m.content);
+              } catch (e) {
+                setSpeakErr(e instanceof Error ? e.message : "Codka lama ciyaari karo.");
+              } finally {
+                setSpeaking(false);
+              }
+            }}
+            className={`rounded-md p-1.5 hover:bg-white/10 hover:text-[var(--fg)] ${speaking ? "text-[var(--fg)]" : ""}`}
+          >
+            <Ico.Speaker />
+          </button>
+          {speakErr && <span className="ml-1 text-xs text-red-400">{speakErr}</span>}
           {via && <span className="ml-2 text-xs">{PROVIDER_LABEL[via] ?? via}</span>}
         </div>
       )}

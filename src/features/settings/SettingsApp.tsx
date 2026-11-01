@@ -291,6 +291,8 @@ function About() {
   return (
     <Shell title="Ku saabsan" back="/settings">
       <div className={box}>
+        <Row label="Shuruudaha Isticmaalka" href="/terms" />
+        <Row label="Qaanuunka Asturnaanta" href="/privacy" />
         <Row label="Sahan Coding (Docs)" href="/code" />
         <Row label="Nuqulka" value="Sahan AI 0.3" />
       </div>

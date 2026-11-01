@@ -18,6 +18,20 @@ if (process.env.GROQ_API_KEY) {
   });
 }
 
+if (process.env.OPENROUTER_API_KEY) {
+  const base = {
+    baseUrl: "https://openrouter.ai/api/v1",
+    apiKey: process.env.OPENROUTER_API_KEY,
+    headers: { "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL ?? "https://sahannew.vercel.app", "X-Title": "Sahan AI" },
+  };
+  if (process.env.OPENROUTER_MODEL) {
+    entries.push({ name: "deepseek", provider: createOpenAICompatible({ ...base, name: "OpenRouter", model: process.env.OPENROUTER_MODEL }) });
+  }
+  if (process.env.OPENROUTER_FREE_MODEL) {
+    entries.push({ name: "free", provider: createOpenAICompatible({ ...base, name: "OpenRouter Free", model: process.env.OPENROUTER_FREE_MODEL }) });
+  }
+}
+
 if (process.env.GEMINI_API_KEY) {
   entries.push({ name: "gemini", provider: geminiProvider });
 }

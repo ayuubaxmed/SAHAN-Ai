@@ -13,9 +13,11 @@ import { Ico } from "./Icons";
 import { MessageList } from "./MessageList";
 import { Sidebar } from "./Sidebar";
 import { Welcome } from "./Welcome";
+import { VerifyGate } from "@/features/auth/components/VerifyGate";
 
 export function ChatView({ project }: { project?: Project | null }) {
-  const { user, profile } = useAuth();
+  const { user, profile, needsVerify } = useAuth();
+  const [loginAsk, setLoginAsk] = useState(false);
   const c = useChat(project ?? null);
   const [model, setModel] = useState<ModelChoice>("auto");
   const [template, setTemplate] = useState<Template | null>(null);
@@ -94,10 +96,29 @@ export function ChatView({ project }: { project?: Project | null }) {
           template={template}
           onModelChange={setModel}
           onClearTemplate={() => setTemplate(null)}
-          onSend={(text, atts) => c.send(text, model, atts)}
+          onSend={(text, atts) => (user ? c.send(text, model, atts) : setLoginAsk(true))}
           onStop={c.stop}
         />
+        <p className="px-4 pb-2 text-center text-[11px] text-[var(--muted)]">
+          Sahan AI wuu khaldami karaa.{" "}
+          <Link href="/terms" className="underline underline-offset-2">Shuruudaha</Link> ·{" "}
+          <Link href="/privacy" className="underline underline-offset-2">Asturnaanta</Link>
+        </p>
       </section>
+
+      {needsVerify && <VerifyGate />}
+
+      {loginAsk && !user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={() => setLoginAsk(false)}>
+          <div className="w-full max-w-xs rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-semibold">Gal si aad u sii wadato</h2>
+            <p className="mt-2 text-sm text-[var(--muted)]">Waxaad u baahan tahay account si aad Sahan AI ula hadasho.</p>
+            <Link href="/login" className="mt-5 flex h-11 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-medium text-[var(--accent-fg)]">Gal</Link>
+            <Link href="/signup" className="mt-2 flex h-11 items-center justify-center rounded-full border border-[var(--border)] text-sm font-medium">Is diiwaangeli</Link>
+            <button onClick={() => setLoginAsk(false)} className="mt-2 h-10 w-full text-sm text-[var(--muted)]">Jooji</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

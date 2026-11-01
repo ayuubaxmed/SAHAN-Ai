@@ -19,6 +19,17 @@ function Svg({ children, size = 16 }: { children: ReactNode; size?: number }) {
 }
 
 export const Ico = {
+  Mic: () => (
+    <Svg size={18}>
+      <rect x="9" y="2" width="6" height="12" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v4" />
+    </Svg>
+  ),
+  Speaker: () => (
+    <Svg>
+      <path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14" />
+    </Svg>
+  ),
   Panel: () => (
     <Svg size={20}>
       <rect x="3" y="3" width="18" height="18" rx="3" />

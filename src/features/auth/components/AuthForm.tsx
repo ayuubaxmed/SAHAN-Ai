@@ -54,6 +54,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [needConfirm, setNeedConfirm] = useState(false);
   const [cool, setCool] = useState(0);
   const [code, setCode] = useState("");
+  const [agree, setAgree] = useState(false);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("msg") === "verified") {
@@ -93,6 +94,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     const err = validate();
     setError(err);
     if (err) return;
+    if (signup && !agree) return setError("Marka hore calaamadi ogolaanshaha shuruudaha.");
     if (!ok) return setError("Supabase weli lama dhisin (.env.local).");
 
     setBusy(true);
@@ -102,7 +104,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { username: name.trim() } },
+        options: { data: { username: name.trim(), terms_accepted_at: new Date().toISOString() } },
       });
       setBusy(false);
       if (error) return setError(translate(error.message));
@@ -218,11 +220,20 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </p>
           )}
 
-          <div className="mt-8 space-y-3">
-            <button type="button" disabled={busy} onClick={() => oauth("google")} className={social}>
+          <label className="mt-6 flex items-start gap-2.5 text-xs leading-5 text-[var(--muted)]">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+            <span>
+              Waan akhriyay oo waan ogolahay{" "}
+              <Link href="/terms" className="text-[var(--fg)] underline underline-offset-2">Shuruudaha Isticmaalka</Link> iyo{" "}
+              <Link href="/privacy" className="text-[var(--fg)] underline underline-offset-2">Qaanuunka Asturnaanta</Link>.
+            </span>
+          </label>
+
+          <div className="mt-4 space-y-3">
+            <button type="button" disabled={busy || !agree} onClick={() => oauth("google")} className={social}>
               <GoogleIcon /> Ku sii wad Google
             </button>
-            <button type="button" disabled={busy} onClick={() => oauth("github")} className={social}>
+            <button type="button" disabled={busy || !agree} onClick={() => oauth("github")} className={social}>
               <GithubIcon /> Ku sii wad GitHub
             </button>
           </div>
