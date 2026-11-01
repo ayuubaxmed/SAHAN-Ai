@@ -1,19 +1,20 @@
-export type ModelChoice = "auto" | "zai" | "groq" | "mistral" | "gemini";
+export type ModelChoice = "auto" | "groq" | "gemini";
 
 export const MODEL_OPTIONS: { id: ModelChoice; label: string; hint: string }[] = [
-  { id: "auto", label: "Auto", hint: "Kan ugu fiican, iskiis ayuu isbeddelaa" },
-  { id: "zai", label: "GLM-5.2", hint: "Z.ai, aad u xoog badan" },
-  { id: "groq", label: "Groq", hint: "GPT-OSS 120B, aad u dhaqso badan" },
-  { id: "mistral", label: "Mistral", hint: "Mistral Small" },
-  { id: "gemini", label: "Gemini", hint: "Google Gemini" },
+  { id: "auto", label: "Auto", hint: "Kan ugu fiican, web search-na wuu leeyahay" },
+  { id: "groq", label: "Groq", hint: "Aad u dhaqso badan" },
+  { id: "gemini", label: "Gemini", hint: "Google Gemini, web search leh" },
 ];
 
 export const PROVIDER_LABEL: Record<string, string> = {
-  zai: "GLM",
   groq: "Groq",
-  mistral: "Mistral",
   gemini: "Gemini",
 };
+
+export interface UiSource {
+  title: string;
+  url: string;
+}
 
 export interface UiMessage {
   id: string;
@@ -22,4 +23,6 @@ export interface UiMessage {
   thinking?: string;
   providers?: string[];
   thinkMs?: number;
+  searches?: string[];
+  sources?: UiSource[];
 }

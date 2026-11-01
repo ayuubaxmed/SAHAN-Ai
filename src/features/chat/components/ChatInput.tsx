@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MODEL_OPTIONS, type ModelChoice } from "../types";
 import type { Template } from "../templates";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { Ico } from "./Icons";
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function ChatInput({ loading, model, template, onModelChange, onClearTemplate, onSend, onStop }: Props) {
+  const { profile } = useAuth();
   const [value, setValue] = useState("");
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -35,6 +37,7 @@ export function ChatInput({ loading, model, template, onModelChange, onClearTemp
   function submit() {
     if (!canSend || loading) return;
     const text = template ? template.prompt + value.trim() : value;
+    if (profile?.settings.haptic !== false) navigator.vibrate?.(8);
     onSend(text);
     setValue("");
     onClearTemplate();

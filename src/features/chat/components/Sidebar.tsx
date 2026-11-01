@@ -16,11 +16,11 @@ interface Props {
   onClose?: () => void;
 }
 
-const NAV: { href: string; label: string; icon: ReactNode }[] = [
-  { href: "/code", label: "Sahan Coding", icon: <Ico.Code /> },
+const NAV: { href: string; label: string; icon: ReactNode; pro?: boolean }[] = [
+  { href: "/plans", label: "Sahan Coding", icon: <Ico.Code />, pro: true },
   { href: "/projects", label: "Mashaariic", icon: <Ico.Folder /> },
   { href: "/images", label: "Sawirro", icon: <Ico.Pic /> },
-  { href: "/work", label: "Shaqo", icon: <Ico.Work /> },
+  { href: "/plans", label: "Sahan Shaqo", icon: <Ico.Work />, pro: true },
 ];
 
 function groupChats(chats: ChatRecord[]) {
@@ -61,6 +61,7 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
 
       <Link href={NAV[0].href} className={item}>
         {NAV[0].icon} {NAV[0].label}
+        <span className="ml-auto rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)]">Pro</span>
       </Link>
       <button
         onClick={() => {
@@ -72,8 +73,9 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
         <Ico.Plus /> Chat cusub
       </button>
       {NAV.slice(1).map((n) => (
-        <Link key={n.href} href={n.href} className={item}>
+        <Link key={n.label} href={n.href} className={item}>
           {n.icon} {n.label}
+          {n.pro && <span className="ml-auto rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)]">Pro</span>}
         </Link>
       ))}
 

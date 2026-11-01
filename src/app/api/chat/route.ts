@@ -3,9 +3,11 @@ import { ai } from "@/lib/ai";
 import { isRateLimited } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const bodySchema = z.object({
-  model: z.enum(["auto", "zai", "groq", "mistral", "gemini"]).optional(),
+  model: z.enum(["auto", "groq", "gemini"]).optional(),
+  search: z.boolean().optional(),
   personal: z
     .object({
       nickname: z.string().max(60).optional(),
@@ -73,10 +75,12 @@ export async function POST(req: Request) {
       };
 
       try {
-        for await (const ev of ai.stream(messages, prefer, extra)) {
+        for await (const ev of ai.stream(messages, prefer, extra, { search: parsed.data.search !== false })) {
           if (closed) break;
           if (ev.type === "provider") send({ t: "provider", name: ev.name });
           else if (ev.type === "thinking") send({ t: "thinking", v: ev.text });
+          else if (ev.type === "search") send({ t: "search", v: ev.query });
+          else if (ev.type === "source") send({ t: "source", title: ev.title, url: ev.url });
           else send({ t: "text", v: ev.text });
         }
       } catch (err) {

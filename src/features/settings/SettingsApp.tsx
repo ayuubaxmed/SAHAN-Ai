@@ -47,7 +47,7 @@ function Row({ label, value, href, onClick, danger }: { label: string; value?: R
 function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button onClick={() => onChange(!on)} className={`h-7 w-12 rounded-full p-0.5 transition ${on ? "bg-[var(--accent)]" : "bg-white/20"}`} role="switch" aria-checked={on}>
-      <span className={`block h-6 w-6 rounded-full bg-black transition ${on ? "translate-x-5" : ""} ${on ? "" : "bg-white"}`} />
+      <span className={`block h-6 w-6 rounded-full transition ${on ? "translate-x-5 bg-black" : "bg-white"}`} />
     </button>
   );
 }
@@ -67,7 +67,7 @@ function Select({ value, options, onChange }: { value: string; options: [string,
 function Confirm({ title, text, ok, danger, busy, onCancel, onOk }: { title: string; text: string; ok: string; danger?: boolean; busy?: boolean; onCancel: () => void; onOk: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
-      <div className="w-full max-w-xs rounded-3xl bg-[#2a2a2a] p-5">
+      <div className="w-full max-w-xs rounded-3xl bg-[var(--card)] border border-[var(--border)] p-5">
         <h2 className="text-lg font-semibold">{title}</h2>
         <p className="mt-2 text-sm text-[var(--muted)]">{text}</p>
         <button disabled={busy} onClick={onOk} className={`mt-5 h-11 w-full rounded-full text-sm font-medium disabled:opacity-60 ${danger ? "bg-red-500 text-white" : "bg-white text-black"}`}>
@@ -260,6 +260,33 @@ function Data() {
   );
 }
 
+function Capabilities() {
+  const { profile, updateSettings } = useAuth();
+  const s = profile!.settings;
+  const [web, setWeb] = useState(s.webSearch !== false);
+  const [think, setThink] = useState(s.showThinking !== false);
+  return (
+    <Shell title="Awoodaha" back="/settings">
+      <div className={box}>
+        <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[15px]">
+          <span>
+            Raadinta web-ka (toos)
+            <span className="block text-xs text-[var(--muted)]">AI-gu isagu ayuu go&apos;aansadaa marka su&apos;aashu u baahan tahay raadin.</span>
+          </span>
+          <Toggle on={web} onChange={(v) => { setWeb(v); void updateSettings({ webSearch: v }); }} />
+        </div>
+        <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[15px]">
+          <span>
+            Tus tallaabooyinka fikirka
+            <span className="block text-xs text-[var(--muted)]">Arag waxa AI-gu qabanayo inta uu jawaabayo.</span>
+          </span>
+          <Toggle on={think} onChange={(v) => { setThink(v); void updateSettings({ showThinking: v }); }} />
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
 function About() {
   return (
     <Shell title="Ku saabsan" back="/settings">
@@ -291,6 +318,7 @@ function Index() {
         <div className={box}>
           <Row label="Habayn shakhsi" href="/settings/personalization" />
           <Row label="Xusuus" href="/settings/memory" />
+          <Row label="Awoodaha" href="/settings/capabilities" />
         </div>
       </div>
 
@@ -299,13 +327,26 @@ function Index() {
         <div className={box}>
           <Row label="Email" value={user!.email} />
           <Row label="Magaca" value={p.username} href="/settings/profile" />
+          <Row label="Qorshaha iyo bixinta" value="Free" href="/plans" />
         </div>
       </div>
 
       <div className={box}>
         <div className="flex items-center justify-between px-4 py-3.5 text-[15px]">
+          <span>Midabka bogga</span>
+          <Select value={p.settings.theme ?? "dark"} options={[["system", "Nidaamka"], ["dark", "Madow"], ["light", "Cad"]]} onChange={(v) => void updateSettings({ theme: v as Settings["theme"] })} />
+        </div>
+        <div className="flex items-center justify-between px-4 py-3.5 text-[15px]">
+          <span>Qaabka xarfaha</span>
+          <Select value={p.settings.font ?? "default"} options={[["default", "Caadi"], ["serif", "Serif"], ["mono", "Mono"]]} onChange={(v) => void updateSettings({ font: v as Settings["font"] })} />
+        </div>
+        <div className="flex items-center justify-between px-4 py-3.5 text-[15px]">
           <span>Midabka (Accent)</span>
           <Select value={accent} options={Object.entries(ACCENTS).map(([k, v]) => [k, v.label] as [string, string])} onChange={(v) => void updateSettings({ accent: v })} />
+        </div>
+        <div className="flex items-center justify-between px-4 py-3.5 text-[15px]">
+          <span>Hubaal (Haptic)</span>
+          <Toggle on={p.settings.haptic !== false} onChange={(v) => void updateSettings({ haptic: v })} />
         </div>
       </div>
 
@@ -361,6 +402,7 @@ export function SettingsApp({ section }: { section?: string }) {
     case "profile": return <Profile />;
     case "security": return <Security />;
     case "data": return <Data />;
+    case "capabilities": return <Capabilities />;
     case "about": return <About />;
     default: return <Index />;
   }

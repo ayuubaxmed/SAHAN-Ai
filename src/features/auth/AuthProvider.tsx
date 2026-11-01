@@ -13,6 +13,11 @@ export interface Settings {
   about?: string;
   language?: "auto" | "so" | "en";
   accent?: string;
+  theme?: "system" | "dark" | "light";
+  font?: "default" | "serif" | "mono";
+  haptic?: boolean;
+  webSearch?: boolean;
+  showThinking?: boolean;
 }
 
 export interface Profile {
@@ -91,12 +96,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [configured]);
 
+  const themePref = profile?.settings.theme ?? "dark";
+  const accentKey = profile?.settings.accent ?? "white";
+  const font = profile?.settings.font ?? "default";
+
   useEffect(() => {
-    const a = ACCENTS[profile?.settings.accent ?? "white"] ?? ACCENTS.white;
-    const root = document.documentElement.style;
-    root.setProperty("--accent", a.bg);
-    root.setProperty("--accent-fg", a.fg);
-  }, [profile?.settings.accent]);
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = themePref === "system" ? mq.matches : themePref === "dark";
+      const root = document.documentElement;
+      root.dataset.theme = dark ? "dark" : "light";
+      root.dataset.font = font;
+      const a = !dark && accentKey === "white" ? { bg: "#111111", fg: "#ffffff" } : (ACCENTS[accentKey] ?? ACCENTS.white);
+      root.style.setProperty("--accent", a.bg);
+      root.style.setProperty("--accent-fg", a.fg);
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [themePref, accentKey, font]);
 
   const updateSettings = useCallback(
     async (patch: Partial<Settings>) => {

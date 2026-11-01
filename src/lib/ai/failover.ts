@@ -1,4 +1,4 @@
-import type { AIProvider, ChatMessage, StreamEvent } from "./types";
+import type { AIProvider, ChatMessage, StreamEvent, StreamOptions } from "./types";
 
 interface Entry {
   name: string;
@@ -7,9 +7,10 @@ interface Entry {
 
 export function withFailover(entries: Entry[]) {
   return {
-    async *stream(messages: ChatMessage[], prefer?: string, extra?: string): AsyncIterable<StreamEvent> {
-      const ordered = prefer
-        ? [...entries.filter((e) => e.name === prefer), ...entries.filter((e) => e.name !== prefer)]
+    async *stream(messages: ChatMessage[], prefer?: string, extra?: string, opts?: StreamOptions): AsyncIterable<StreamEvent> {
+      const first = prefer ?? (opts?.search ? "gemini" : undefined);
+      const ordered = first
+        ? [...entries.filter((e) => e.name === first), ...entries.filter((e) => e.name !== first)]
         : entries;
       let lastError: unknown = new Error("Ma jiro provider diyaar ah");
 
@@ -18,7 +19,7 @@ export function withFailover(entries: Entry[]) {
         try {
           console.log("AI_TRY", name);
           yield { type: "provider", name };
-          for await (const ev of provider.stream(messages, extra)) {
+          for await (const ev of provider.stream(messages, extra, opts)) {
             if (ev.type === "text") started = true;
             yield ev;
           }

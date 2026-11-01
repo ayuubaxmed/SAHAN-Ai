@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTypewriter } from "../hooks/useTypewriter";
 import { PROVIDER_LABEL, type UiMessage } from "../types";
+import { favicon } from "../favicon";
 import { Ico } from "./Icons";
 import { Markdown } from "./Markdown";
 import { ThinkingPanel } from "./ThinkingPanel";
@@ -118,6 +119,23 @@ export function AssistantItem({
       {m.content !== "" && (
         <div className="break-words text-[15px]">
           <Markdown content={text} />
+        </div>
+      )}
+      {m.sources && m.sources.length > 0 && !busy && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {m.sources.slice(0, 6).map((s) => (
+            <a
+              key={s.url}
+              href={s.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1.5 rounded-full border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--fg)]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={favicon(s.title)} alt="" width={14} height={14} className="rounded-sm" />
+              <span className="max-w-[10rem] truncate">{s.title}</span>
+            </a>
+          ))}
         </div>
       )}
       {showActions && (

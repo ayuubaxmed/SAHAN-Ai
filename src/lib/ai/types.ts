@@ -8,8 +8,14 @@ export interface ChatMessage {
 export type StreamEvent =
   | { type: "provider"; name: string }
   | { type: "thinking"; text: string }
+  | { type: "search"; query: string }
+  | { type: "source"; title: string; url: string }
   | { type: "text"; text: string };
 
+export interface StreamOptions {
+  search?: boolean;
+}
+
 export interface AIProvider {
-  stream(messages: ChatMessage[], extra?: string): AsyncIterable<StreamEvent>;
+  stream(messages: ChatMessage[], extra?: string, opts?: StreamOptions): AsyncIterable<StreamEvent>;
 }

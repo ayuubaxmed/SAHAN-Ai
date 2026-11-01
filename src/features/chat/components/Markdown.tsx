@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { CodeBlock } from "./CodeBlock";
 
 function inline(text: string): ReactNode[] {
@@ -80,7 +80,7 @@ function TextBlocks({ src }: { src: string }) {
   return <>{out}</>;
 }
 
-export function Markdown({ content }: { content: string }) {
+function MarkdownImpl({ content }: { content: string }) {
   const nodes: ReactNode[] = [];
   const re = /```(\w*)\n([\s\S]*?)(?:```|$)/g;
   let last = 0;
@@ -96,3 +96,5 @@ export function Markdown({ content }: { content: string }) {
 
   return <div className="space-y-3">{nodes}</div>;
 }
+
+export const Markdown = memo(MarkdownImpl);

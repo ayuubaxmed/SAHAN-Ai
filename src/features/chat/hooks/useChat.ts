@@ -9,9 +9,11 @@ import type { ModelChoice, UiMessage } from "../types";
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 interface StreamEv {
-  t: "provider" | "thinking" | "text" | "error";
+  t: "provider" | "thinking" | "text" | "error" | "search" | "source";
   v?: string;
   name?: string;
+  title?: string;
+  url?: string;
 }
 
 export function useChat(project: Project | null) {
@@ -124,20 +126,51 @@ export function useChat(project: Project | null) {
         ? { name: ctx.current.project.name, instructions: ctx.current.project.instructions }
         : undefined;
 
+      let pending = "";
+      let pendingThink = "";
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const flush = () => {
+        timer = null;
+        if (!pending && !pendingThink) return;
+        const chunk = pending;
+        const think = pendingThink;
+        pending = "";
+        pendingThink = "";
+        const first = !gotText && !!chunk;
+        if (chunk) gotText = true;
+        patch(id, (m) => ({
+          ...m,
+          content: m.content + chunk,
+          thinking: (m.thinking ?? "") + think,
+          thinkMs: first ? Date.now() - startedAt : m.thinkMs,
+        }));
+      };
+      const schedule = () => {
+        if (!timer) timer = setTimeout(flush, 40);
+      };
+
       const handle = (ev: StreamEv) => {
         if (ev.t === "provider") {
+          if (timer) clearTimeout(timer);
+          flush();
           patch(id, (m) => ({ ...m, providers: [...(m.providers ?? []), ev.name ?? ""], thinking: "" }));
         } else if (ev.t === "thinking") {
-          patch(id, (m) => ({ ...m, thinking: (m.thinking ?? "") + (ev.v ?? "") }));
+          pendingThink += ev.v ?? "";
+          schedule();
+        } else if (ev.t === "search") {
+          patch(id, (m) => ({ ...m, searches: [...(m.searches ?? []), ev.v ?? ""] }));
+        } else if (ev.t === "source") {
+          patch(id, (m) =>
+            m.sources?.some((s) => s.url === ev.url)
+              ? m
+              : { ...m, sources: [...(m.sources ?? []), { title: ev.title ?? "", url: ev.url ?? "" }] }
+          );
         } else if (ev.t === "text") {
-          const first = !gotText;
-          gotText = true;
-          patch(id, (m) => ({
-            ...m,
-            content: m.content + (ev.v ?? ""),
-            thinkMs: first ? Date.now() - startedAt : m.thinkMs,
-          }));
+          pending += ev.v ?? "";
+          schedule();
         } else if (ev.t === "error") {
+          if (timer) clearTimeout(timer);
+          flush();
           failed = true;
           if (!gotText) patch(id, (m) => ({ ...m, content: `[${ev.v ?? "Cilad"}]` }));
         }
@@ -151,7 +184,8 @@ export function useChat(project: Project | null) {
             model,
             personal,
             project: proj,
-            messages: history.filter((m) => m.content.trim()).map(({ role, content }) => ({ role, content })),
+            search: ctx.current.profile?.settings.webSearch !== false,
+            messages: history.filter((m) => m.content.trim()).slice(-30).map(({ role, content }) => ({ role, content })),
           }),
           signal: controller.signal,
         });
@@ -181,11 +215,17 @@ export function useChat(project: Project | null) {
           }
         }
 
+        if (timer) clearTimeout(timer);
+        flush();
         if (!gotText && !failed) {
           patch(id, (m) => ({ ...m, content: "[Jawaab madhan. Isku day mar kale.]" }));
         }
       } catch (err) {
-        if ((err as Error).name === "AbortError") return;
+        if ((err as Error).name === "AbortError") {
+          if (timer) clearTimeout(timer);
+          flush();
+          return;
+        }
         const msg = err instanceof Error ? err.message : "Cilad aan la garanayn";
         patch(id, (m) => ({ ...m, content: m.content || `[${msg}]` }));
       } finally {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { favicon } from "../favicon";
 import { PROVIDER_LABEL, type UiMessage } from "../types";
 import { Ico } from "./Icons";
 
@@ -34,6 +36,8 @@ function Step({ label, state }: { label: string; state: State }) {
 }
 
 export function ThinkingPanel({ m, active }: { m: UiMessage; active: boolean }) {
+  const { profile } = useAuth();
+  const show = profile?.settings.showThinking !== false;
   const [open, setOpen] = useState(true);
   const [secs, setSecs] = useState(0);
 
@@ -49,6 +53,13 @@ export function ThinkingPanel({ m, active }: { m: UiMessage; active: boolean }) 
   }, [active]);
 
   const providers = m.providers ?? [];
+  if (!show) {
+    return active ? (
+      <div className="mb-3 flex items-center gap-2 text-sm text-[var(--muted)]">
+        <Robot /> <span>Waa fikirayaa... {secs}s</span>
+      </div>
+    ) : null;
+  }
   if (!active && providers.length === 0) return null;
 
   const name = (p: string) => PROVIDER_LABEL[p] ?? p;
@@ -59,7 +70,7 @@ export function ThinkingPanel({ m, active }: { m: UiMessage; active: boolean }) 
     <div className="mb-3 text-sm text-[var(--muted)]">
       <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 hover:text-[var(--fg)]">
         {active ? <Robot /> : <Ico.Check />}
-        <span>{active ? `Waa fikirayaa... ${secs}s` : `Fikirka waa dhammaaday · ${doneSecs}s`}</span>
+        <span>{active ? ((m.searches?.length ?? 0) > 0 ? `Waa la raadinayaa web-ka... ${secs}s` : `Waa fikirayaa... ${secs}s`) : `Fikirka waa dhammaaday · ${doneSecs}s`}</span>
         <span className={open ? "rotate-180" : ""}>
           <Ico.Chevron />
         </span>
@@ -83,6 +94,22 @@ export function ThinkingPanel({ m, active }: { m: UiMessage; active: boolean }) 
               />
             ))}
           </ul>
+          {(m.searches ?? []).map((q, i) => (
+            <Step key={`q${i}`} label={`Raadinta web-ka: ${q}`} state={active ? "run" : "done"} />
+          ))}
+          {m.sources && m.sources.length > 0 && (
+            <ul className="mt-2 space-y-1.5">
+              {m.sources.slice(0, 8).map((s) => (
+                <li key={s.url}>
+                  <a href={s.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs hover:text-[var(--fg)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={favicon(s.title)} alt="" width={14} height={14} className="rounded-sm" />
+                    <span className="truncate">{s.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
           {m.thinking && (
             <p className="mt-2 max-h-24 overflow-y-auto whitespace-pre-wrap text-xs italic opacity-80">
               {m.thinking.slice(-400)}

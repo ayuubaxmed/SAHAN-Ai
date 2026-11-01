@@ -17,30 +17,6 @@ if (process.env.GROQ_API_KEY) {
   });
 }
 
-if (process.env.ZAI_API_KEY) {
-  entries.push({
-    name: "zai",
-    provider: createOpenAICompatible({
-      name: "Z.ai",
-      baseUrl: process.env.ZAI_BASE_URL ?? "https://api.z.ai/api/paas/v4",
-      apiKey: process.env.ZAI_API_KEY,
-      model: process.env.ZAI_MODEL ?? "glm-5.2",
-    }),
-  });
-}
-
-if (process.env.MISTRAL_API_KEY) {
-  entries.push({
-    name: "mistral",
-    provider: createOpenAICompatible({
-      name: "Mistral",
-      baseUrl: "https://api.mistral.ai/v1",
-      apiKey: process.env.MISTRAL_API_KEY,
-      model: process.env.MISTRAL_MODEL ?? "mistral-small-latest",
-    }),
-  });
-}
-
 if (process.env.GEMINI_API_KEY) {
   entries.push({ name: "gemini", provider: geminiProvider });
 }
