@@ -146,23 +146,14 @@ function Memory() {
 }
 
 function General() {
-  const { profile, updateSettings } = useAuth();
-  const [lang, setLang] = useState(profile!.settings.language ?? "auto");
   return (
     <Shell title="Guud" back="/settings">
       <div className={box}>
-        <div className="flex items-center justify-between px-4 py-3.5 text-[15px]">
-          <span>Luuqadda jawaabaha</span>
-          <Select
-            value={lang}
-            options={LANGS}
-            onChange={(v) => {
-              setLang(v as NonNullable<Settings["language"]>);
-              void updateSettings({ language: v as Settings["language"] });
-            }}
-          />
-        </div>
+        <Row label="Luuqadda app-ka" value="Soomaali" />
       </div>
+      <p className="px-1 text-sm text-[var(--muted)]">
+        AI-gu wuxuu ku jawaabaa luuqadda aad wax ku weydiiso. 18 luuqadood oo app-ka ah waa soo socdaan.
+      </p>
     </Shell>
   );
 }

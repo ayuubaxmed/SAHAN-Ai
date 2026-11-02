@@ -35,4 +35,5 @@ export interface UiMessage {
   sources?: UiSource[];
   attachments?: Attachment[];
   reads?: string[];
+  partial?: boolean;
 }

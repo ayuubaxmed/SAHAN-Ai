@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import type { Project } from "@/features/projects/types";
-import { loadChats, loadMessages, removeChat, saveChat, type ChatRecord } from "../storage";
+import { loadChats, loadMessages, removeChat, saveChat, type ChatBoot, type ChatRecord } from "../storage";
 import type { Attachment, ModelChoice, UiMessage } from "../types";
 
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -20,6 +20,16 @@ function toApi(m: UiMessage) {
   return { role: m.role, content, ...(imgs.length ? { images: imgs } : {}) };
 }
 
+// chat-ka ugu dambeeyay ayaa la xasuustaa: server-ku wuxuu ka akhriyaa cookie-gan
+function setLastCookie(id: string | null) {
+  document.cookie = id ? `sahan_last=${id}; path=/; max-age=2592000; samesite=lax` : "sahan_last=; path=/; max-age=0";
+}
+
+function markPartial(messages: UiMessage[]): UiMessage[] {
+  const last = messages.length - 1;
+  return messages.map((m, i) => (i === last && m.role === "assistant" ? { ...m, partial: true } : m));
+}
+
 interface StreamEv {
   t: "provider" | "thinking" | "text" | "error" | "search" | "source";
   v?: string;
@@ -28,25 +38,36 @@ interface StreamEv {
   url?: string;
 }
 
-export function useChat(project: Project | null) {
+export function useChat(project: Project | null, boot?: ChatBoot | null) {
   const { user, profile, ready: authReady } = useAuth();
   const userId = user?.id ?? null;
+  const seeded = !!boot;
 
-  const [messages, setMessages] = useState<UiMessage[]>([]);
+  const [messages, setMessages] = useState<UiMessage[]>(boot?.active?.messages ?? []);
   const [loading, setLoading] = useState(false);
-  const [chats, setChats] = useState<ChatRecord[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [activeId, setActiveId] = useState(uid);
+  const [chats, setChats] = useState<ChatRecord[]>(boot?.chats ?? []);
+  const [loaded, setLoaded] = useState(seeded);
+  const [activeId, setActiveId] = useState(() => boot?.active?.id ?? uid());
+
   const abortRef = useRef<AbortController | null>(null);
   const runId = useRef(0);
   const titling = useRef(new Set<string>());
+  const skipFirstLoad = useRef(seeded);
   const chatsRef = useRef(chats);
   chatsRef.current = chats;
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
   const ctx = useRef({ profile, project, userId });
   ctx.current = { profile, project, userId };
 
   useEffect(() => {
     if (!authReady) return;
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     let alive = true;
     setLoaded(false);
     loadChats(userId).then((list) => {
@@ -73,7 +94,26 @@ export function useChat(project: Project | null) {
     };
     setChats((prev) => [rec, ...prev.filter((c) => c.id !== activeId)]);
     void saveChat(ctx.current.userId, rec);
+    if (!ctx.current.project) setLastCookie(activeId);
   }, [messages, loading, activeId, loaded]);
+
+  // inta jawaabtu socoto, qayb ka mid ah ayaa la keydiyaa (haddii bogga la xidho)
+  useEffect(() => {
+    if (!loading) return;
+    const t = setInterval(() => {
+      const msgs = messagesRef.current;
+      if (!msgs.length) return;
+      const id = activeRef.current;
+      void saveChat(ctx.current.userId, {
+        id,
+        title: chatsRef.current.find((c) => c.id === id)?.title ?? "",
+        updatedAt: Date.now(),
+        messages: markPartial(msgs),
+        projectId: ctx.current.project?.id ?? null,
+      });
+    }, 2500);
+    return () => clearInterval(t);
+  }, [loading]);
 
   // ciwaanka AI-ga ayaa sameeya
   useEffect(() => {
@@ -118,8 +158,19 @@ export function useChat(project: Project | null) {
 
       const lastUser = history[history.length - 1];
       const reads = (lastUser?.attachments ?? []).filter((a) => a.kind === "file").map((a) => a.name);
-      setMessages([...history, { id, role: "assistant", content: "", ...(reads.length ? { reads } : {}) }]);
+      const stub: UiMessage = { id, role: "assistant", content: "", ...(reads.length ? { reads } : {}) };
+      setMessages([...history, stub]);
       setLoading(true);
+
+      // fariintaada isla markiiba waa la keydiyaa (haddii bogga la cusboonaysiiyo)
+      void saveChat(ctx.current.userId, {
+        id: activeRef.current,
+        title: chatsRef.current.find((c) => c.id === activeRef.current)?.title ?? "",
+        updatedAt: Date.now(),
+        messages: markPartial([...history, stub]),
+        projectId: ctx.current.project?.id ?? null,
+      });
+      if (!ctx.current.project) setLastCookie(activeRef.current);
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -133,7 +184,6 @@ export function useChat(project: Project | null) {
             about: mem ? s.about : undefined,
             instructions: s.instructions,
             tone: s.tone,
-            language: s.language,
           }
         : undefined;
       const proj = ctx.current.project
@@ -162,11 +212,14 @@ export function useChat(project: Project | null) {
       const schedule = () => {
         if (!timer) timer = setTimeout(flush, 40);
       };
+      const settle = () => {
+        if (timer) clearTimeout(timer);
+        flush();
+      };
 
       const handle = (ev: StreamEv) => {
         if (ev.t === "provider") {
-          if (timer) clearTimeout(timer);
-          flush();
+          settle();
           patch(id, (m) => ({ ...m, providers: [...(m.providers ?? []), ev.name ?? ""], thinking: "" }));
         } else if (ev.t === "thinking") {
           pendingThink += ev.v ?? "";
@@ -175,7 +228,7 @@ export function useChat(project: Project | null) {
           patch(id, (m) => ({ ...m, searches: [...(m.searches ?? []), ev.v ?? ""] }));
         } else if (ev.t === "source") {
           patch(id, (m) =>
-            m.sources?.some((s) => s.url === ev.url)
+            m.sources?.some((x) => x.url === ev.url)
               ? m
               : { ...m, sources: [...(m.sources ?? []), { title: ev.title ?? "", url: ev.url ?? "" }] }
           );
@@ -183,8 +236,7 @@ export function useChat(project: Project | null) {
           pending += ev.v ?? "";
           schedule();
         } else if (ev.t === "error") {
-          if (timer) clearTimeout(timer);
-          flush();
+          settle();
           failed = true;
           if (!gotText) patch(id, (m) => ({ ...m, content: `[${ev.v ?? "Cilad"}]` }));
         }
@@ -229,17 +281,16 @@ export function useChat(project: Project | null) {
           }
         }
 
-        if (timer) clearTimeout(timer);
-        flush();
+        settle();
         if (!gotText && !failed) {
           patch(id, (m) => ({ ...m, content: "[Jawaab madhan. Isku day mar kale.]" }));
         }
       } catch (err) {
         if ((err as Error).name === "AbortError") {
-          if (timer) clearTimeout(timer);
-          flush();
+          settle();
           return;
         }
+        settle();
         const msg = err instanceof Error ? err.message : "Cilad aan la garanayn";
         patch(id, (m) => ({ ...m, content: m.content || `[${msg}]` }));
       } finally {
@@ -257,6 +308,21 @@ export function useChat(project: Project | null) {
       void run([...messages, msg], model);
     },
     [messages, loading, run]
+  );
+
+  // chat cusub oo isla markiiba la bilaabo (fariinta guest-ka ee la xafiday)
+  const sendNew = useCallback(
+    (text: string, model: ModelChoice, attachments: Attachment[] = []) => {
+      const content = text.trim();
+      if (!content && attachments.length === 0) return;
+      abortRef.current?.abort();
+      const id = uid();
+      activeRef.current = id;
+      setActiveId(id);
+      const msg: UiMessage = { id: uid(), role: "user", content, ...(attachments.length ? { attachments } : {}) };
+      void run([msg], model);
+    },
+    [run]
   );
 
   const retry = useCallback(
@@ -286,8 +352,11 @@ export function useChat(project: Project | null) {
   const newChat = useCallback(() => {
     abortRef.current?.abort();
     setMessages([]);
-    setActiveId(uid());
+    const id = uid();
+    activeRef.current = id;
+    setActiveId(id);
     setLoading(false);
+    setLastCookie(null);
   }, []);
 
   const openChat = useCallback(async (id: string) => {
@@ -301,7 +370,9 @@ export function useChat(project: Project | null) {
       setChats((prev) => prev.map((c) => (c.id === id ? { ...c, messages: msgs } : c)));
     }
     setMessages(msgs);
+    activeRef.current = id;
     setActiveId(id);
+    if (!ctx.current.project) setLastCookie(id);
   }, []);
 
   const deleteChat = useCallback(
@@ -323,6 +394,7 @@ export function useChat(project: Project | null) {
     activeId,
     ready: authReady && loaded,
     send,
+    sendNew,
     retry,
     edit,
     stop,

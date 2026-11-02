@@ -4,14 +4,15 @@ import { Art } from "./Illustrations";
 interface Props {
   cards: boolean;
   title?: string;
+  name?: string;
   onPick: (t: Template) => void;
 }
 
-export function Welcome({ cards, title, onPick }: Props) {
+export function Welcome({ cards, title, name, onPick }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
       <h1 className="text-center text-2xl font-semibold tracking-tight md:text-3xl">
-        {title ?? (cards ? "Maxaad rabtaa inaad dhisto?" : "Maxaan kuu dhisaa maanta?")}
+        {title ?? (name ? `Soo hadal, ${name}` : "Soo hadal")}
       </h1>
       {cards && (
         <div className="mt-8 grid w-full max-w-3xl grid-cols-2 gap-3 lg:grid-cols-4">

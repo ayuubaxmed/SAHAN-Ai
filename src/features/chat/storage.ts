@@ -108,3 +108,8 @@ export async function clearChats(userId: string | null) {
   if (!userId) return localSave([]);
   await getBrowserClient().from("chats").delete().eq("user_id", userId);
 }
+
+export interface ChatBoot {
+  chats: ChatRecord[];
+  active: ChatRecord | null;
+}

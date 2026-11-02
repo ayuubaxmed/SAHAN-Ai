@@ -1,46 +1,19 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
+import { fromUser, type AppUser } from "@/lib/app-user";
+import { ACCENTS, type Profile, type Settings } from "@/lib/settings";
 import { getBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
-import { isVerified, REQUIRE_VERIFIED } from "@/lib/verify";
 
-export interface Settings {
-  tone?: "default" | "friendly" | "concise" | "professional";
-  instructions?: string;
-  memory?: boolean;
-  nickname?: string;
-  occupation?: string;
-  about?: string;
-  language?: "auto" | "so" | "en";
-  accent?: string;
-  theme?: "system" | "dark" | "light";
-  font?: "default" | "serif" | "mono";
-  haptic?: boolean;
-  webSearch?: boolean;
-  showThinking?: boolean;
-}
-
-export interface Profile {
-  username: string;
-  avatar_url: string | null;
-  settings: Settings;
-}
-
-export const ACCENTS: Record<string, { label: string; bg: string; fg: string }> = {
-  white: { label: "Caddaan", bg: "#ffffff", fg: "#000000" },
-  blue: { label: "Buluug", bg: "#3b82f6", fg: "#ffffff" },
-  green: { label: "Cagaar", bg: "#22c55e", fg: "#000000" },
-  purple: { label: "Banaafsaji", bg: "#8b5cf6", fg: "#ffffff" },
-  orange: { label: "Oranji", bg: "#f97316", fg: "#000000" },
-};
+export { ACCENTS };
+export type { Profile, Settings };
 
 interface Ctx {
-  user: User | null;
+  user: AppUser | null;
   profile: Profile | null;
   ready: boolean;
   configured: boolean;
-  needsVerify: boolean;
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
   updateUsername: (name: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -54,11 +27,18 @@ export function useAuth() {
   return c;
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+interface Initial {
+  user: AppUser | null;
+  profile: Profile | null;
+}
+
+export function AuthProvider({ children, initial }: { children: React.ReactNode; initial?: Initial }) {
   const configured = isSupabaseConfigured();
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [ready, setReady] = useState(!configured);
+  const seeded = initial !== undefined;
+  const [user, setUser] = useState<AppUser | null>(initial?.user ?? null);
+  const [profile, setProfile] = useState<Profile | null>(initial?.profile ?? null);
+  const [ready, setReady] = useState(seeded || !configured);
+  const profileFor = useRef<string | null>(initial?.user?.id ?? null);
 
   useEffect(() => {
     if (!configured) return;
@@ -67,9 +47,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const load = async (u: User | null) => {
       if (!u) {
+        profileFor.current = null;
         if (alive) setProfile(null);
         return;
       }
+      if (profileFor.current === u.id) return;
+      profileFor.current = u.id;
       const { data } = await supabase.from("profiles").select("username,avatar_url,settings").eq("id", u.id).maybeSingle();
       if (!alive) return;
       setProfile({
@@ -79,21 +62,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!alive) return;
-      let u = data.session?.user ?? null;
-      if (u && REQUIRE_VERIFIED && !isVerified(u)) {
-        const fresh = (await supabase.auth.getUser()).data.user;
-        if (fresh) u = fresh;
-      }
-      setUser(u);
-      await load(u);
-      if (alive) setReady(true);
-    });
+    // server-ku horey ayuu xogta u diray; kaliya haddii aan la diray ayaa browser-ku weydiinayaa
+    if (!seeded) {
+      supabase.auth.getSession().then(async ({ data }) => {
+        if (!alive) return;
+        const u = data.session?.user ?? null;
+        setUser(u ? fromUser(u) : null);
+        await load(u);
+        if (alive) setReady(true);
+      });
+    }
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION" && seeded) return;
       const u = session?.user ?? null;
-      setUser(u);
+      setUser(u ? fromUser(u) : null);
+      if (event === "TOKEN_REFRESHED") return;
       setTimeout(() => void load(u), 0);
     });
 
@@ -101,7 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       alive = false;
       sub.subscription.unsubscribe();
     };
-  }, [configured]);
+  }, [configured, seeded]);
 
   const themePref = profile?.settings.theme ?? "dark";
   const accentKey = profile?.settings.accent ?? "white";
@@ -148,11 +132,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
   }, []);
 
-  const needsVerify = REQUIRE_VERIFIED && !!user && !isVerified(user);
-
   const value = useMemo(
-    () => ({ user, profile, ready, configured, needsVerify, updateSettings, updateUsername, signOut }),
-    [user, profile, ready, configured, needsVerify, updateSettings, updateUsername, signOut]
+    () => ({ user, profile, ready, configured, updateSettings, updateUsername, signOut }),
+    [user, profile, ready, configured, updateSettings, updateUsername, signOut]
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

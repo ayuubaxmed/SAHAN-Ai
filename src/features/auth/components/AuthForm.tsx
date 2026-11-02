@@ -80,6 +80,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   async function oauth(provider: "google" | "github") {
     setError(null);
     if (!ok) return setError("Supabase weli lama dhisin (.env.local).");
+    if (signup) localStorage.setItem("sahan:terms", "1");
     setBusy(true);
     const { error } = await getBrowserClient().auth.signInWithOAuth({ provider, options: { redirectTo: redirectTo() } });
     if (error) {
@@ -220,6 +221,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </p>
           )}
 
+          {signup && (
           <label className="mt-6 flex items-start gap-2.5 text-xs leading-5 text-[var(--muted)]">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
             <span>
@@ -228,12 +230,13 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               <Link href="/privacy" className="text-[var(--fg)] underline underline-offset-2">Qaanuunka Asturnaanta</Link>.
             </span>
           </label>
+          )}
 
           <div className="mt-4 space-y-3">
-            <button type="button" disabled={busy || !agree} onClick={() => oauth("google")} className={social}>
+            <button type="button" disabled={busy || (signup && !agree)} onClick={() => oauth("google")} className={social}>
               <GoogleIcon /> Ku sii wad Google
             </button>
-            <button type="button" disabled={busy || !agree} onClick={() => oauth("github")} className={social}>
+            <button type="button" disabled={busy || (signup && !agree)} onClick={() => oauth("github")} className={social}>
               <GithubIcon /> Ku sii wad GitHub
             </button>
           </div>

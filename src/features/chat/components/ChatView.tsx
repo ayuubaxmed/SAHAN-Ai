@@ -1,27 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Avatar } from "@/features/auth/components/Avatar";
 import type { Project } from "@/features/projects/types";
-import type { Template } from "../templates";
 import { useChat } from "../hooks/useChat";
-import type { ModelChoice } from "../types";
+import { savePending, takePending } from "../pending";
+import type { ChatBoot } from "../storage";
+import type { Template } from "../templates";
+import type { Attachment, ModelChoice } from "../types";
 import { ChatInput } from "./ChatInput";
 import { Ico } from "./Icons";
 import { MessageList } from "./MessageList";
 import { Sidebar } from "./Sidebar";
 import { Welcome } from "./Welcome";
-import { VerifyGate } from "@/features/auth/components/VerifyGate";
 
-export function ChatView({ project }: { project?: Project | null }) {
-  const { user, profile, needsVerify } = useAuth();
-  const [loginAsk, setLoginAsk] = useState(false);
-  const c = useChat(project ?? null);
+export function ChatView({ project, boot }: { project?: Project | null; boot?: ChatBoot | null }) {
+  const router = useRouter();
+  const { user, profile, ready } = useAuth();
+  const c = useChat(project ?? null, boot);
   const [model, setModel] = useState<ModelChoice>("auto");
   const [template, setTemplate] = useState<Template | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const sentPending = useRef(false);
 
   useEffect(() => {
     if (window.location.search.includes("menu=1")) {
@@ -29,6 +32,26 @@ export function ChatView({ project }: { project?: Project | null }) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
+
+  // fariintii guest-ka: marka uu galo, si toos ah ayaa loo diraa
+  useEffect(() => {
+    if (!ready || !user || project || sentPending.current) return;
+    const p = takePending();
+    if (p) {
+      sentPending.current = true;
+      c.sendNew(p.text, p.model, p.attachments);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, user, project]);
+
+  function send(text: string, atts: Attachment[]) {
+    if (!user) {
+      savePending({ text, model, attachments: atts });
+      router.push("/login");
+      return;
+    }
+    c.send(text, model, atts);
+  }
 
   const showCards = !project && c.ready && c.chats.length === 0 && c.messages.length === 0;
 
@@ -80,11 +103,12 @@ export function ChatView({ project }: { project?: Project | null }) {
         </header>
 
         {c.messages.length === 0 ? (
-          <Welcome cards={showCards} title={project ? "Maxaan kaa caawiyaa mashruucan?" : undefined} onPick={setTemplate} />
+          <Welcome cards={showCards} name={profile?.username} title={project ? "Maxaan kaa caawiyaa mashruucan?" : undefined} onPick={setTemplate} />
         ) : (
           <MessageList
             messages={c.messages}
             loading={c.loading}
+            chatKey={c.activeId}
             onRetry={(id) => c.retry(id, model)}
             onEdit={(id, text) => c.edit(id, text, model)}
           />
@@ -96,29 +120,10 @@ export function ChatView({ project }: { project?: Project | null }) {
           template={template}
           onModelChange={setModel}
           onClearTemplate={() => setTemplate(null)}
-          onSend={(text, atts) => (user ? c.send(text, model, atts) : setLoginAsk(true))}
+          onSend={send}
           onStop={c.stop}
         />
-        <p className="px-4 pb-2 text-center text-[11px] text-[var(--muted)]">
-          Sahan AI wuu khaldami karaa.{" "}
-          <Link href="/terms" className="underline underline-offset-2">Shuruudaha</Link> ·{" "}
-          <Link href="/privacy" className="underline underline-offset-2">Asturnaanta</Link>
-        </p>
       </section>
-
-      {needsVerify && <VerifyGate />}
-
-      {loginAsk && !user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6" onClick={() => setLoginAsk(false)}>
-          <div className="w-full max-w-xs rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-lg font-semibold">Gal si aad u sii wadato</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">Waxaad u baahan tahay account si aad Sahan AI ula hadasho.</p>
-            <Link href="/login" className="mt-5 flex h-11 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-medium text-[var(--accent-fg)]">Gal</Link>
-            <Link href="/signup" className="mt-2 flex h-11 items-center justify-center rounded-full border border-[var(--border)] text-sm font-medium">Is diiwaangeli</Link>
-            <button onClick={() => setLoginAsk(false)} className="mt-2 h-10 w-full text-sm text-[var(--muted)]">Jooji</button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -127,6 +127,14 @@ export function UserItem({
   );
 }
 
+function fileSteps(content: string) {
+  const out: { name: string; done: boolean }[] = [];
+  const re = /```file:([^\n]+)\n([\s\S]*?)(```|$)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(content)) !== null) out.push({ name: m[1].trim(), done: m[3] === "```" });
+  return out;
+}
+
 export function AssistantItem({
   m,
   busy,
@@ -141,6 +149,7 @@ export function AssistantItem({
   const { text, typing } = useTypewriter(m.content);
   const [speaking, setSpeaking] = useState(false);
   const [speakErr, setSpeakErr] = useState<string | null>(null);
+  const steps = fileSteps(text);
   useEffect(() => {
     onTyping?.(typing);
     return () => onTyping?.(false);
@@ -152,6 +161,16 @@ export function AssistantItem({
   return (
     <div className="w-full">
       <ThinkingPanel m={m} active={thinking} />
+      {(busy || typing) && steps.length > 0 && (
+        <ul className="mb-3 space-y-1.5 text-sm text-[var(--muted)]">
+          {steps.map((s, i) => (
+            <li key={i} className="flex items-center gap-2">
+              {s.done ? <Ico.Check /> : <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />}
+              <span className="truncate">{s.done ? "La sameeyay" : "Waa la qorayaa"}: {s.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {m.content !== "" && (
         <div className="break-words text-[15px]">
           <Markdown content={text} />
@@ -173,6 +192,12 @@ export function AssistantItem({
             </a>
           ))}
         </div>
+      )}
+      {m.partial && !busy && !typing && (
+        <p className="mt-2 text-xs text-[var(--muted)]">
+          Jawaabtu way go&apos;day.{" "}
+          <button onClick={() => onRetry(m.id)} className="underline underline-offset-2">Dib u day</button>
+        </p>
       )}
       {showActions && (
         <div className="mt-2 flex items-center gap-1 text-[var(--muted)]">

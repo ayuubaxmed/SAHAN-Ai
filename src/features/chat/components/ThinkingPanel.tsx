@@ -82,17 +82,10 @@ export function ThinkingPanel({ m, active }: { m: UiMessage; active: boolean }) 
             {(m.reads ?? []).map((n, i) => (
               <Step key={`r${i}`} label={`Waa la akhriyay: ${n}`} state="done" />
             ))}
-            {providers.length === 0 && <Step label="Model-ka waa la helayaa" state="run" />}
             {providers.map((p, i) => (
               <Step
                 key={i}
-                label={
-                  i < last
-                    ? `${name(p)} ma shaqayn, mid kale ayaa la tijaabinayaa`
-                    : active
-                      ? `${name(p)} ayaa la sugayaa`
-                      : `${name(p)} ayaa jawaabay`
-                }
+                label={i < last || !active ? name(p) : `${name(p)}...`}
                 state={i < last ? "fail" : active ? "run" : "done"}
               />
             ))}
