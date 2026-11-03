@@ -59,8 +59,8 @@ export async function getChatBoot(lastId?: string): Promise<ChatBoot | null> {
     ]);
     const active = act.data && !(act.data as Row).project_id ? toRec(act.data as Row, true) : null;
     const chats = ((list.data ?? []) as Row[]).map((r) => (active && r.id === active.id ? active : toRec(r, false)));
-    return { chats, active };
+    return { chats, active, isNew: chats.length === 0 };
   } catch {
-    return { chats: [], active: null };
+    return { chats: [], active: null, isNew: false };
   }
 }

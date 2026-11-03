@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/i18n/I18nProvider";
 
 export function CodeBlock({ lang, code }: { lang: string; code: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -20,7 +22,7 @@ export function CodeBlock({ lang, code }: { lang: string; code: string }) {
       <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted)]">
         <span>{lang || "code"}</span>
         <button onClick={copy} className="rounded px-2 py-0.5 hover:bg-white/10 hover:text-[var(--fg)]">
-          {copied ? "Waa la koobiyay" : "Koobi"}
+          {copied ? t("La koobiyay") : t("Koobi")}
         </button>
       </div>
       <pre className="overflow-x-auto p-3 text-[13px] leading-relaxed">

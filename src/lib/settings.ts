@@ -12,6 +12,7 @@ export interface Settings {
   haptic?: boolean;
   webSearch?: boolean;
   showThinking?: boolean;
+  uiLang?: string;
 }
 
 export interface Profile {

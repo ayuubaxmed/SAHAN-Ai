@@ -36,4 +36,5 @@ export interface UiMessage {
   attachments?: Attachment[];
   reads?: string[];
   partial?: boolean;
+  jobAt?: number;
 }

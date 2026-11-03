@@ -28,7 +28,7 @@ function localSave(list: ChatRecord[]) {
 }
 
 // sawirrada waaweyn lama kaydiyo, kaliya thumbnail
-function strip(messages: UiMessage[]): UiMessage[] {
+export function strip(messages: UiMessage[]): UiMessage[] {
   return messages.map((m) =>
     m.attachments?.some((a) => a.kind === "image" && a.full)
       ? {
@@ -112,4 +112,10 @@ export async function clearChats(userId: string | null) {
 export interface ChatBoot {
   chats: ChatRecord[];
   active: ChatRecord | null;
+  isNew: boolean;
+}
+
+export async function renameChat(userId: string | null, id: string, title: string) {
+  if (!userId) return;
+  await getBrowserClient().from("chats").update({ title }).eq("id", id);
 }

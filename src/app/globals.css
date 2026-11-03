@@ -47,3 +47,10 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 [data-theme="light"] [class~="focus-within:border-white/30"]:focus-within { border-color: rgba(0, 0, 0, 0.35); }
 [data-font="serif"] body { font-family: Georgia, "Times New Roman", serif; }
 [data-font="mono"] body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+@keyframes shimmer { 0% { background-position: 0% 50% } 50% { background-position: 100% 50% } 100% { background-position: 0% 50% } }
+.img-shimmer {
+  background: linear-gradient(120deg, #1e293b, #4c1d95, #0e7490, #1e293b);
+  background-size: 300% 300%;
+  animation: shimmer 3s ease infinite;
+}

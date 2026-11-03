@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
+import { useI18n } from "@/i18n/I18nProvider";
 import { Avatar } from "@/features/auth/components/Avatar";
 import type { Project } from "@/features/projects/types";
 import { useChat } from "../hooks/useChat";
@@ -19,6 +20,7 @@ import { Welcome } from "./Welcome";
 
 export function ChatView({ project, boot }: { project?: Project | null; boot?: ChatBoot | null }) {
   const router = useRouter();
+  const { t } = useI18n();
   const { user, profile, ready } = useAuth();
   const c = useChat(project ?? null, boot);
   const [model, setModel] = useState<ModelChoice>("auto");
@@ -53,7 +55,7 @@ export function ChatView({ project, boot }: { project?: Project | null; boot?: C
     c.send(text, model, atts);
   }
 
-  const showCards = !project && c.ready && c.chats.length === 0 && c.messages.length === 0;
+  const showCards = !project && c.messages.length === 0 && c.chats.length === 0 && (boot ? boot.isNew : c.ready);
 
   const sidebar = (onClose?: () => void) => (
     <Sidebar chats={c.chats} activeId={c.activeId} onNew={c.newChat} onOpen={c.openChat} onDelete={c.deleteChat} onClose={onClose} />
@@ -76,38 +78,38 @@ export function ChatView({ project, boot }: { project?: Project | null; boot?: C
         <header className="flex h-12 shrink-0 items-center justify-between px-3 pt-[env(safe-area-inset-top)] md:px-4">
           <div className="flex min-w-0 items-center gap-1">
             {project ? (
-              <Link href="/?menu=1" className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10" title="Dib u noqo">
+              <Link href="/?menu=1" className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10" title={t("Dib u noqo")}>
                 <Ico.Back />
               </Link>
             ) : (
-              <button onClick={() => setDrawer(true)} className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10 md:hidden" title="Menu">
+              <button onClick={() => setDrawer(true)} className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10 md:hidden" title={t("Menu")}>
                 <Ico.Panel />
               </button>
             )}
             <span className="truncate text-sm font-semibold tracking-tight">{project ? project.name : "Sahan AI"}</span>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={c.newChat} title="Chat cusub" className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10 md:hidden">
+            <button onClick={c.newChat} title={t("Chat cusub")} className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10 md:hidden">
               <Ico.Plus />
             </button>
             {user && profile ? (
-              <Link href="/settings" title="Settings">
+              <Link href="/settings" title={t("Settings")}>
                 <Avatar name={profile.username} url={profile.avatar_url} size={30} />
               </Link>
             ) : (
               <Link href="/login" className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs hover:bg-white/5">
-                Gal
+                {t("Gal")}
               </Link>
             )}
           </div>
         </header>
 
         {c.messages.length === 0 ? (
-          <Welcome cards={showCards} name={profile?.username} title={project ? "Maxaan kaa caawiyaa mashruucan?" : undefined} onPick={setTemplate} />
+          <Welcome cards={showCards} name={profile?.username} title={project ? t("Maxaan kaa caawiyaa mashruucan?") : undefined} onPick={setTemplate} />
         ) : (
           <MessageList
             messages={c.messages}
-            loading={c.loading}
+            loading={c.loading || c.watching}
             chatKey={c.activeId}
             onRetry={(id) => c.retry(id, model)}
             onEdit={(id, text) => c.edit(id, text, model)}

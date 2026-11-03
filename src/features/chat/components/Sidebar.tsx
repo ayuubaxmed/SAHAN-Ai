@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { Avatar } from "@/features/auth/components/Avatar";
+import { useI18n } from "@/i18n/I18nProvider";
 import type { ChatRecord } from "../storage";
 import { Ico } from "./Icons";
 
@@ -42,6 +43,7 @@ function groupChats(chats: ChatRecord[]) {
 }
 
 export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: Props) {
+  const { t } = useI18n();
   const { user, profile } = useAuth();
   const [q, setQ] = useState("");
   const list = q.trim() ? chats.filter((c) => (c.title || "").toLowerCase().includes(q.toLowerCase())) : chats;
@@ -60,7 +62,7 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
       </div>
 
       <Link href={NAV[0].href} className={item}>
-        {NAV[0].icon} {NAV[0].label}
+        {NAV[0].icon} {t(NAV[0].label)}
         <span className="ml-auto rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)]">Pro</span>
       </Link>
       <button
@@ -70,11 +72,11 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
         }}
         className={item}
       >
-        <Ico.Plus /> Chat cusub
+        <Ico.Plus /> {t("Chat cusub")}
       </button>
       {NAV.slice(1).map((n) => (
         <Link key={n.label} href={n.href} className={item}>
-          {n.icon} {n.label}
+          {n.icon} {t(n.label)}
           {n.pro && <span className="ml-auto rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted)]">Pro</span>}
         </Link>
       ))}
@@ -84,18 +86,18 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Raadi chat-yada"
+          placeholder={t("Raadi chat-yada")}
           className="w-full bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
         />
       </div>
 
       <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
         {list.length === 0 && (
-          <p className="px-3 py-2 text-xs text-[var(--muted)]">{q ? "Waxba lama helin." : "Chat-yadaadu halkan ayay ka muuqan doonaan."}</p>
+          <p className="px-3 py-2 text-xs text-[var(--muted)]">{q ? t("Waxba lama helin.") : t("Chat-yadaadu halkan ayay ka muuqan doonaan.")}</p>
         )}
         {groupChats(list).map((g) => (
           <div key={g.label} className="mb-3">
-            <p className="px-3 pb-1 text-xs text-[var(--muted)]">{g.label}</p>
+            <p className="px-3 pb-1 text-xs text-[var(--muted)]">{t(g.label)}</p>
             {g.items.map((c) => (
               <div key={c.id} className={`group flex items-center rounded-lg ${c.id === activeId ? "bg-white/10" : "hover:bg-white/5"}`}>
                 <button
@@ -105,10 +107,10 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
                   }}
                   className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm"
                 >
-                  {c.title || "Chat cusub"}
+                  {c.title || t("Chat cusub")}
                 </button>
                 <button
-                  title="Tirtir"
+                  title={t("Tirtir")}
                   onClick={() => onDelete(c.id)}
                   className="mr-1 rounded-md p-1.5 text-[var(--muted)] hover:bg-white/10 hover:text-[var(--fg)] md:opacity-0 md:group-hover:opacity-100"
                 >
@@ -128,7 +130,7 @@ export function Sidebar({ chats, activeId, onNew, onOpen, onDelete, onClose }: P
           </Link>
         ) : (
           <Link href="/login" className="flex items-center justify-center rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--accent-fg)]">
-            Gal ama is diiwaangeli
+            {t("Gal ama is diiwaangeli")}
           </Link>
         )}
       </div>

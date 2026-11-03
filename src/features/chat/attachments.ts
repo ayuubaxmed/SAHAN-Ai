@@ -15,25 +15,40 @@ function scale(img: HTMLImageElement, max: number, quality: number) {
   return c.toDataURL("image/jpeg", quality);
 }
 
-export async function readImage(file: File): Promise<Attachment> {
+// Cilad koodhadh: "img" | "type" | "big" | "read" (ChatInput ayaa u tarjuma)
+export async function readImage(file: File, onProgress: (p: number) => void): Promise<Attachment> {
   const url = URL.createObjectURL(file);
   try {
+    onProgress(10);
     const img = new Image();
     img.src = url;
     await img.decode();
-    return { kind: "image", name: file.name, thumb: scale(img, 320, 0.7), full: scale(img, 1280, 0.8) };
+    onProgress(45);
+    const thumb = scale(img, 320, 0.7);
+    onProgress(70);
+    const full = scale(img, 1280, 0.8);
+    onProgress(100);
+    return { kind: "image", name: file.name, thumb, full };
   } catch {
-    throw new Error("Sawirkan lama akhrin karo. Isku day JPG ama PNG.");
+    throw new Error("img");
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-export async function readFile(file: File): Promise<Attachment> {
-  if (!TEXT_EXT.test(file.name) && !file.type.startsWith("text/")) {
-    throw new Error("Nooca file-kan weli lama taageero (PDF iyo Word dhawaan).");
-  }
-  if (file.size > 400_000) throw new Error("File-ku aad buu u weyn yahay (ugu badnaan 400 KB).");
-  const raw = await file.text();
-  return { kind: "file", name: file.name, size: file.size, text: raw.slice(0, 40_000) };
+export function readFile(file: File, onProgress: (p: number) => void): Promise<Attachment> {
+  return new Promise((resolve, reject) => {
+    if (!TEXT_EXT.test(file.name) && !file.type.startsWith("text/")) return reject(new Error("type"));
+    if (file.size > 400_000) return reject(new Error("big"));
+    const r = new FileReader();
+    r.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    r.onload = () => {
+      onProgress(100);
+      resolve({ kind: "file", name: file.name, size: file.size, text: String(r.result ?? "").slice(0, 40_000) });
+    };
+    r.onerror = () => reject(new Error("read"));
+    r.readAsText(file);
+  });
 }

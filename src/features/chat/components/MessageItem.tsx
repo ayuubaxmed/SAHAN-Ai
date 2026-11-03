@@ -6,15 +6,17 @@ import { formatSize } from "../attachments";
 import { speakText, stopSpeaking } from "../voice";
 import { PROVIDER_LABEL, type Attachment, type UiMessage } from "../types";
 import { favicon } from "../favicon";
+import { useI18n } from "@/i18n/I18nProvider";
 import { Ico } from "./Icons";
 import { Markdown } from "./Markdown";
 import { ThinkingPanel } from "./ThinkingPanel";
 
 function CopyButton({ text }: { text: string }) {
+  const { t } = useI18n();
   const [ok, setOk] = useState(false);
   return (
     <button
-      title="Koobi"
+      title={t("Koobi")}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -69,6 +71,7 @@ export function UserItem({
   canEdit: boolean;
   onEdit: (id: string, text: string) => void;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.content);
 
@@ -84,7 +87,7 @@ export function UserItem({
         />
         <div className="mt-2 flex justify-end gap-2 text-sm">
           <button onClick={() => setEditing(false)} className="rounded-lg px-3 py-1.5 hover:bg-white/10">
-            Jooji
+            {t("Jooji")}
           </button>
           <button
             onClick={() => {
@@ -93,7 +96,7 @@ export function UserItem({
             }}
             className="rounded-lg bg-[var(--accent)] px-3 py-1.5 font-medium text-[var(--accent-fg)]"
           >
-            Keydi oo dir
+            {t("Keydi oo dir")}
           </button>
         </div>
       </div>
@@ -112,7 +115,7 @@ export function UserItem({
         <CopyButton text={m.content} />
         {canEdit && (
           <button
-            title="Wax ka beddel"
+            title={t("Wax ka beddel")}
             onClick={() => {
               setDraft(m.content);
               setEditing(true);
@@ -125,14 +128,6 @@ export function UserItem({
       </div>
     </div>
   );
-}
-
-function fileSteps(content: string) {
-  const out: { name: string; done: boolean }[] = [];
-  const re = /```file:([^\n]+)\n([\s\S]*?)(```|$)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(content)) !== null) out.push({ name: m[1].trim(), done: m[3] === "```" });
-  return out;
 }
 
 export function AssistantItem({
@@ -149,28 +144,17 @@ export function AssistantItem({
   const { text, typing } = useTypewriter(m.content);
   const [speaking, setSpeaking] = useState(false);
   const [speakErr, setSpeakErr] = useState<string | null>(null);
-  const steps = fileSteps(text);
+  const { t } = useI18n();
   useEffect(() => {
     onTyping?.(typing);
     return () => onTyping?.(false);
   }, [typing, onTyping]);
-  const thinking = busy && m.content === "";
   const showActions = !busy && !typing && m.content !== "";
   const via = m.providers?.[m.providers.length - 1];
 
   return (
     <div className="w-full">
-      <ThinkingPanel m={m} active={thinking} />
-      {(busy || typing) && steps.length > 0 && (
-        <ul className="mb-3 space-y-1.5 text-sm text-[var(--muted)]">
-          {steps.map((s, i) => (
-            <li key={i} className="flex items-center gap-2">
-              {s.done ? <Ico.Check /> : <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />}
-              <span className="truncate">{s.done ? "La sameeyay" : "Waa la qorayaa"}: {s.name}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ThinkingPanel m={m} busy={busy} typing={typing} text={text} />
       {m.content !== "" && (
         <div className="break-words text-[15px]">
           <Markdown content={text} />
@@ -195,22 +179,22 @@ export function AssistantItem({
       )}
       {m.partial && !busy && !typing && (
         <p className="mt-2 text-xs text-[var(--muted)]">
-          Jawaabtu way go&apos;day.{" "}
-          <button onClick={() => onRetry(m.id)} className="underline underline-offset-2">Dib u day</button>
+          {t("Jawaabtu way go'day.")}{" "}
+          <button onClick={() => onRetry(m.id)} className="underline underline-offset-2">{t("Dib u day")}</button>
         </p>
       )}
       {showActions && (
         <div className="mt-2 flex items-center gap-1 text-[var(--muted)]">
           <CopyButton text={m.content} />
           <button
-            title="Dib u day"
+            title={t("Dib u day")}
             onClick={() => onRetry(m.id)}
             className="rounded-md p-1.5 hover:bg-white/10 hover:text-[var(--fg)]"
           >
             <Ico.Retry />
           </button>
           <button
-            title={speaking ? "Jooji codka" : "Dhegayso"}
+            title={speaking ? t("Jooji codka") : t("Dhegayso")}
             onClick={async () => {
               if (speaking) {
                 stopSpeaking();
@@ -222,7 +206,7 @@ export function AssistantItem({
               try {
                 await speakText(m.content);
               } catch (e) {
-                setSpeakErr(e instanceof Error ? e.message : "Codka lama ciyaari karo.");
+                setSpeakErr(e instanceof Error ? e.message : t("Codka lama ciyaari karo."));
               } finally {
                 setSpeaking(false);
               }

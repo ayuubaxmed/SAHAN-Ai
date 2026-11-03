@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Ico } from "@/features/chat/components/Icons";
+import { useI18n } from "@/i18n/I18nProvider";
 import { getBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 function GoogleIcon() {
@@ -27,18 +28,10 @@ function GithubIcon() {
 
 const input =
   "h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 text-[15px] outline-none placeholder:text-[var(--muted)] focus:border-white/40";
-const social =
-  "flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-white/5 disabled:opacity-50";
-
-function translate(msg: string) {
-  if (/invalid login/i.test(msg)) return "Email ama password waa khalad.";
-  if (/not confirmed/i.test(msg)) return "Email-kaaga weli lama xaqiijin. Hubi inbox-kaaga.";
-  if (/rate limit/i.test(msg)) return "Email badan ayaa la diray. Isku day daqiiqado ka dib.";
-  if (/already registered/i.test(msg)) return "Email-kan hore ayaa loo diiwaan geliyay. Gal.";
-  return msg;
-}
+const social = "flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-white/5 disabled:opacity-50";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const { t } = useI18n();
   const router = useRouter();
   const signup = mode === "signup";
   const ok = isSupabaseConfigured();
@@ -46,208 +39,176 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [show, setShow] = useState(false);
+  const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [needConfirm, setNeedConfirm] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
+  const [needCode, setNeedCode] = useState(false);
   const [cool, setCool] = useState(0);
-  const [code, setCode] = useState("");
-  const [agree, setAgree] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("msg") === "verified") {
-      setNotice("Email-kaaga waa la xaqiijiyay. Hadda gal.");
-    }
+    if (new URLSearchParams(window.location.search).get("msg") === "verified") setNotice(t("Email-kaaga waa la xaqiijiyay. Hadda gal."));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (cool <= 0) return;
-    const t = setTimeout(() => setCool((c) => c - 1), 1000);
-    return () => clearTimeout(t);
+    const i = setTimeout(() => setCool((c) => c - 1), 1000);
+    return () => clearTimeout(i);
   }, [cool]);
 
+  const typing = focused || !!(name || email || password || code);
+  const showCodeRow = signup || needCode;
   const redirectTo = () => `${window.location.origin}/auth/callback`;
+  const blur = () => setTimeout(() => setFocused(false), 250);
+
+  const tr = (msg: string) => {
+    if (/invalid login/i.test(msg)) return t("Email ama password waa khalad.");
+    if (/not confirmed/i.test(msg)) return t("Email-kaaga weli lama xaqiijin. Hubi inbox-kaaga.");
+    if (/rate limit/i.test(msg)) return t("Email badan ayaa la diray. Isku day daqiiqado ka dib.");
+    if (/already registered/i.test(msg)) return t("Email-kan hore ayaa loo diiwaan geliyay. Gal.");
+    return msg;
+  };
 
   function validate() {
-    if (signup && name.trim().length < 2) return "Geli magacaaga.";
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return "Email-ku sax maaha.";
-    if (password.length < 8) return "Password-ku waa inuu ahaadaa ugu yaraan 8 xaraf.";
+    if (signup && name.trim().length < 2) return t("Geli magacaaga.");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return t("Email-ku sax maaha.");
+    if (password.length < 8) return t("Password-ku waa inuu ahaadaa ugu yaraan 8 xaraf.");
     return null;
   }
 
   async function oauth(provider: "google" | "github") {
     setError(null);
-    if (!ok) return setError("Supabase weli lama dhisin (.env.local).");
-    if (signup) localStorage.setItem("sahan:terms", "1");
+    if (!ok) return setError(t("Supabase weli lama dhisin (.env.local)."));
     setBusy(true);
+    if (signup) localStorage.setItem("sahan:terms", "1");
     const { error } = await getBrowserClient().auth.signInWithOAuth({ provider, options: { redirectTo: redirectTo() } });
     if (error) {
-      setError(translate(error.message));
+      setError(tr(error.message));
       setBusy(false);
     }
+  }
+
+  // signup: "Dir koodhka" ayaa account-ka abuura oo koodhka email u dira
+  async function sendCode() {
+    setNotice(null);
+    const err = validate();
+    setError(err);
+    if (err) return;
+    if (!agree) return setError(t("Marka hore calaamadi ogolaanshaha shuruudaha."));
+    if (!ok) return setError(t("Supabase weli lama dhisin (.env.local)."));
+    setBusy(true);
+    const { data, error } = await getBrowserClient().auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { username: name.trim(), terms_accepted_at: new Date().toISOString() } },
+    });
+    setBusy(false);
+    if (error) return setError(tr(error.message));
+    if (data.user && data.user.identities?.length === 0) return setError(t("Email-kan hore ayaa loo diiwaan geliyay. Gal."));
+    if (data.session) {
+      router.replace("/");
+      router.refresh();
+      return;
+    }
+    setCodeSent(true);
+    setCool(30);
+    setNotice(t("Koodh ayaa laguu diray. Geli koodhka."));
+  }
+
+  async function resendCode() {
+    if (cool > 0 || !email.trim()) return;
+    if (signup && !codeSent) return sendCode();
+    const { error } = await getBrowserClient().auth.resend({ type: "signup", email: email.trim() });
+    if (error) return setError(tr(error.message));
+    setError(null);
+    setNotice(t("Koodh cusub ayaa laguu diray."));
+    setCool(30);
+  }
+
+  async function verify() {
+    setBusy(true);
+    setError(null);
+    const { error } = await getBrowserClient().auth.verifyOtp({ email: email.trim(), token: code, type: "signup" });
+    setBusy(false);
+    if (error) return setError(/expired|invalid/i.test(error.message) ? t("Koodhku waa khalad ama wuu dhacay. Dib u dir.") : tr(error.message));
+    router.replace("/");
+    router.refresh();
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
+    if (signup) {
+      if (!codeSent) return setError(t("Marka hore dir koodhka."));
+      if (code.length < 6) return setError(t("Geli koodhka."));
+      return verify();
+    }
     const err = validate();
     setError(err);
     if (err) return;
-    if (signup && !agree) return setError("Marka hore calaamadi ogolaanshaha shuruudaha.");
-    if (!ok) return setError("Supabase weli lama dhisin (.env.local).");
-
+    if (needCode && code.length >= 6) return verify();
+    if (!ok) return setError(t("Supabase weli lama dhisin (.env.local)."));
     setBusy(true);
-    const supabase = getBrowserClient();
-
-    if (signup) {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { data: { username: name.trim(), terms_accepted_at: new Date().toISOString() } },
-      });
-      setBusy(false);
-      if (error) return setError(translate(error.message));
-      if (data.user && data.user.identities?.length === 0) return setError("Email-kan hore ayaa loo diiwaan geliyay. Gal.");
-      if (data.session) {
-        router.replace("/");
-        router.refresh();
+    const { error } = await getBrowserClient().auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) {
+      if (/not confirmed/i.test(error.message)) {
+        await getBrowserClient().auth.resend({ type: "signup", email: email.trim() });
+        setError(null);
+        setNeedCode(true);
+        setNotice(t("Koodh cusub ayaa laguu diray."));
+        setCool(30);
         return;
       }
-      setSentTo(email.trim());
-      setCool(30);
-    } else {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      setBusy(false);
-      if (error) {
-        if (/not confirmed/i.test(error.message)) {
-          await getBrowserClient().auth.resend({ type: "signup", email: email.trim() });
-          setError(null);
-          setNotice("Koodh cusub ayaa laguu diray.");
-          setSentTo(email.trim());
-          setCool(30);
-          return;
-        }
-        return setError(translate(error.message));
-      }
-      router.replace("/");
-      router.refresh();
+      return setError(tr(error.message));
     }
-  }
-
-  async function resend() {
-    const to = sentTo ?? email.trim();
-    if (!to || cool > 0) return;
-    const { error } = await getBrowserClient().auth.resend({ type: "signup", email: to });
-    if (error) setError(translate(error.message));
-    else {
-      setError(null);
-      setNotice("Email cusub ayaa la diray.");
-      setCool(30);
-    }
-  }
-
-  async function verify() {
-    if (!sentTo) return;
-    setBusy(true);
-    setError(null);
-    const { error } = await getBrowserClient().auth.verifyOtp({ email: sentTo, token: code, type: "signup" });
-    setBusy(false);
-    if (error) return setError(/expired|invalid/i.test(error.message) ? "Koodhku waa khalad ama wuu dhacay. Dib u dir." : translate(error.message));
     router.replace("/");
     router.refresh();
   }
 
-  const header = (
-    <header className="flex h-14 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
-      <Link href="/" className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10 hover:text-[var(--fg)]" title="Dib u noqo">
-        <Ico.Back />
-      </Link>
-      <span className="text-sm font-semibold tracking-tight">Sahan AI</span>
-      <span className="w-9" />
-    </header>
-  );
-
-  if (sentTo) {
-    return (
-      <div className="flex min-h-dvh flex-col">
-        {header}
-        <main className="flex flex-1 items-center justify-center px-4 pb-16">
-          <div className="w-full max-w-sm text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">Geli koodhka</h1>
-            <p className="mt-3 text-sm text-[var(--muted)]">
-              Waxaan koodh u dirnay <span className="text-[var(--fg)]">{sentTo}</span>. Geli koodhka email-kaaga ku jira.
-            </p>
-            <input
-              className={`${input} mt-6 text-center text-xl tracking-[0.4em]`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={8}
-              placeholder="••••••"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            />
-            {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-            {notice && !error && <p className="mt-3 text-sm text-[var(--muted)]">{notice}</p>}
-            <button onClick={verify} disabled={busy || code.length < 6} className="mt-4 h-11 w-full rounded-xl bg-[var(--accent)] text-sm font-medium text-[var(--accent-fg)] disabled:opacity-50">
-              {busy ? "Sug..." : "Xaqiiji"}
-            </button>
-            <button onClick={resend} disabled={cool > 0} className="mt-3 h-11 w-full rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-white/5 disabled:opacity-50">
-              {cool > 0 ? `Dib u dir koodhka (${cool}s)` : "Dib u dir koodhka"}
-            </button>
-            <button onClick={() => { setSentTo(null); setCode(""); setError(null); }} className="mt-4 text-sm text-[var(--muted)] underline underline-offset-4">
-              Beddel email-ka
-            </button>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className="flex min-h-dvh flex-col">
-      {header}
+      <header className="flex h-14 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
+        <Link href="/" className="rounded-md p-2 text-[var(--muted)] hover:bg-white/10 hover:text-[var(--fg)]" title={t("Dib u noqo")}>
+          <Ico.Back />
+        </Link>
+        <span className="text-sm font-semibold tracking-tight">Sahan AI</span>
+        <span className="w-9" />
+      </header>
+
       <main className="flex flex-1 items-center justify-center px-4 pb-16">
         <div className="w-full max-w-sm">
-          <h1 className="text-center text-2xl font-semibold tracking-tight">{signup ? "Samee account" : "Soo dhawoow"}</h1>
+          <h1 className="text-center text-2xl font-semibold tracking-tight">{signup ? t("Samee account") : t("Soo dhawoow")}</h1>
           <p className="mt-2 text-center text-sm text-[var(--muted)]">
-            {signup ? "Ku bilow Sahan AI daqiiqad gudaheed." : "Gal si aad u sii wadato chat-kaaga."}
+            {signup ? t("Ku bilow Sahan AI daqiiqad gudaheed.") : t("Gal si aad u sii wadato chat-kaaga.")}
           </p>
 
-          {!ok && (
-            <p className="mt-4 rounded-lg border border-[var(--border)] p-3 text-xs text-[var(--muted)]">
-              Supabase weli lama dhisin. Ku dar URL iyo key `.env.local`, kadibna dib u bilow server-ka.
-            </p>
+          {!ok && <p className="mt-4 rounded-lg border border-[var(--border)] p-3 text-xs text-[var(--muted)]">{t("Supabase weli lama dhisin. Ku dar URL iyo key `.env.local`, kadibna dib u bilow server-ka.")}</p>}
+
+          {!typing && (
+            <>
+              <div className="mt-8 space-y-3">
+                <button type="button" disabled={busy || (signup && !agree)} onClick={() => oauth("google")} className={social}>
+                  <GoogleIcon /> {t("Ku sii wad Google")}
+                </button>
+                <button type="button" disabled={busy || (signup && !agree)} onClick={() => oauth("github")} className={social}>
+                  <GithubIcon /> {t("Ku sii wad GitHub")}
+                </button>
+              </div>
+              <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]">
+                <span className="h-px flex-1 bg-[var(--border)]" /> {t("ama")} <span className="h-px flex-1 bg-[var(--border)]" />
+              </div>
+            </>
           )}
 
-          {signup && (
-          <label className="mt-6 flex items-start gap-2.5 text-xs leading-5 text-[var(--muted)]">
-            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
-            <span>
-              Waan akhriyay oo waan ogolahay{" "}
-              <Link href="/terms" className="text-[var(--fg)] underline underline-offset-2">Shuruudaha Isticmaalka</Link> iyo{" "}
-              <Link href="/privacy" className="text-[var(--fg)] underline underline-offset-2">Qaanuunka Asturnaanta</Link>.
-            </span>
-          </label>
-          )}
-
-          <div className="mt-4 space-y-3">
-            <button type="button" disabled={busy || (signup && !agree)} onClick={() => oauth("google")} className={social}>
-              <GoogleIcon /> Ku sii wad Google
-            </button>
-            <button type="button" disabled={busy || (signup && !agree)} onClick={() => oauth("github")} className={social}>
-              <GithubIcon /> Ku sii wad GitHub
-            </button>
-          </div>
-
-          <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]">
-            <span className="h-px flex-1 bg-[var(--border)]" /> ama <span className="h-px flex-1 bg-[var(--border)]" />
-          </div>
-
-          <form onSubmit={submit} className="space-y-3" noValidate>
-            {signup && <input className={input} placeholder="Magacaaga" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />}
-            <input className={input} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <form onSubmit={submit} className={`space-y-3 ${typing ? "mt-8" : ""}`} noValidate>
+            {signup && <input className={input} placeholder={t("Magacaaga")} value={name} onChange={(e) => setName(e.target.value)} onFocus={() => setFocused(true)} onBlur={blur} autoComplete="name" />}
+            <input className={input} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onFocus={() => setFocused(true)} onBlur={blur} autoComplete="email" />
             <div className="relative">
               <input
                 className={`${input} pr-16`}
@@ -255,30 +216,62 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onFocus={() => setFocused(true)}
+                onBlur={blur}
                 autoComplete={signup ? "new-password" : "current-password"}
               />
               <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted)] hover:text-[var(--fg)]">
-                {show ? "Qari" : "Muuji"}
+                {show ? t("Qari") : t("Muuji")}
               </button>
             </div>
 
-            {error && <p className="text-sm text-red-400">{error}</p>}
-            {notice && !error && <p className="text-sm text-[var(--muted)]">{notice}</p>}
-            {needConfirm && (
-              <button type="button" onClick={resend} disabled={cool > 0} className="text-sm underline underline-offset-4 disabled:opacity-50">
-                {cool > 0 ? `Dib u dir (${cool}s)` : "Dib u dir email-ka xaqiijinta"}
-              </button>
+            {showCodeRow && (
+              <div className="relative">
+                <input
+                  className={`${input} pr-32`}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={8}
+                  placeholder={t("Koodhka")}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  onFocus={() => setFocused(true)}
+                  onBlur={blur}
+                />
+                <button
+                  type="button"
+                  onClick={resendCode}
+                  disabled={busy || cool > 0}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[var(--fg)] underline underline-offset-4 disabled:text-[var(--muted)] disabled:no-underline"
+                >
+                  {cool > 0 ? `${t("Dir koodhka")} (${cool}s)` : t("Dir koodhka")}
+                </button>
+              </div>
             )}
 
+            {signup && (
+              <label className="flex items-start gap-2.5 text-xs leading-5 text-[var(--muted)]">
+                <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                <span>
+                  {t("Waan akhriyay oo waan ogolahay")}{" "}
+                  <Link href="/terms" className="text-[var(--fg)] underline underline-offset-2">{t("Shuruudaha Isticmaalka")}</Link> {t("iyo")}{" "}
+                  <Link href="/privacy" className="text-[var(--fg)] underline underline-offset-2">{t("Qaanuunka Asturnaanta")}</Link>.
+                </span>
+              </label>
+            )}
+
+            {error && <p className="text-sm text-red-400">{error}</p>}
+            {notice && !error && <p className="text-sm text-[var(--muted)]">{notice}</p>}
+
             <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-[var(--accent)] text-sm font-medium text-[var(--accent-fg)] disabled:opacity-60">
-              {busy ? "Sug..." : signup ? "Samee account" : "Sii wad"}
+              {busy ? t("Sug...") : signup ? t("Samee account") : t("Sii wad")}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-[var(--muted)]">
-            {signup ? "Hore u leedahay account?" : "Account ma lihid?"}{" "}
+            {signup ? t("Hore u leedahay account?") : t("Account ma lihid?")}{" "}
             <Link href={signup ? "/login" : "/signup"} className="text-[var(--fg)] underline underline-offset-4">
-              {signup ? "Gal" : "Is diiwaangeli"}
+              {signup ? t("Gal") : t("Is diiwaangeli")}
             </Link>
           </p>
         </div>

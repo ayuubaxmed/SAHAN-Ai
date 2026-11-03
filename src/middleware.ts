@@ -1,14 +1,25 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { LANG_COOKIE, isLang, langFromCountry } from "@/i18n/languages";
 import { fromClaims, needsOnboarding } from "@/lib/app-user";
 import { readClaims } from "@/lib/claims";
 
 const OPEN = ["/verify", "/auth", "/terms", "/privacy"];
 
-// Server-ku wuxuu go'aamiyaa meesha qofka la geynayo ka hor inta bogga la muujin (flash la'aan)
+// Server-ku wuxuu go'aamiyaa meesha qofka la geynayo iyo luuqadda (waddanka IP-giisa) ka hor inta bogga la muujin
 export async function middleware(req: NextRequest) {
+  const hasLang = isLang(req.cookies.get(LANG_COOKIE)?.value);
+  const geo = langFromCountry(req.headers.get("x-vercel-ip-country"));
+  if (!hasLang) req.cookies.set(LANG_COOKIE, geo);
+
   let res = NextResponse.next({ request: req });
+  const stamp = (r: NextResponse) => {
+    if (!hasLang) r.cookies.set(LANG_COOKIE, geo, { path: "/", maxAge: 31_536_000, sameSite: "lax" });
+    return r;
+  };
+  stamp(res);
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return res;
@@ -18,7 +29,7 @@ export async function middleware(req: NextRequest) {
       getAll: () => req.cookies.getAll(),
       setAll: (list) => {
         list.forEach(({ name, value }) => req.cookies.set(name, value));
-        res = NextResponse.next({ request: req });
+        res = stamp(NextResponse.next({ request: req }));
         list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
       },
     },
