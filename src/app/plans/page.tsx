@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Ico } from "@/features/chat/components/Icons";
 import { useI18n } from "@/i18n/I18nProvider";
 
-const free = ["Chat leh Groq iyo Gemini", "Raadinta web-ka toos ah", "Mashaariic iyo taariikh", "Settings buuxa"];
+const free = ["Chat leh Grok iyo Groq", "Raadinta web-ka toos ah", "Mashaariic iyo taariikh", "Settings buuxa"];
 const pro = ["Sahan Coding (agent)", "Sahan Shaqo (agent)", "Isticmaal badan", "Mudnaan marka la rabo"];
 
 function Plan({ name, tag, items, current }: { name: string; tag: string; items: string[]; current?: boolean }) {

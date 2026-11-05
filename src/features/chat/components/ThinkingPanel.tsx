@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useI18n } from "@/i18n/I18nProvider";
-import { favicon } from "../favicon";
+import { favicon, hostOf } from "../favicon";
 import { fileSteps } from "../file-steps";
 import { PROVIDER_LABEL, type UiMessage } from "../types";
 import { Ico } from "./Icons";
@@ -99,7 +99,7 @@ export function ThinkingPanel({ m, busy, typing, text }: { m: UiMessage; busy: b
             <li key={s.url}>
               <a href={s.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-[var(--muted)] hover:text-[var(--fg)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={favicon(s.title)} alt="" width={14} height={14} className="rounded-sm" />
+                <img src={favicon(hostOf(s.url))} alt="" width={14} height={14} className="rounded-sm" />
                 <span className="truncate">{s.title}</span>
               </a>
             </li>

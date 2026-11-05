@@ -9,7 +9,7 @@ export function withFailover(entries: Entry[]) {
   return {
     async *stream(messages: ChatMessage[], prefer?: string, extra?: string, opts?: StreamOptions): AsyncIterable<StreamEvent> {
       const hasImages = messages.some((m) => m.images?.length);
-      const first = prefer ?? (opts?.search || hasImages ? "gemini" : undefined);
+      const first = prefer ?? (hasImages ? "xai" : undefined);
       const ordered = first
         ? [...entries.filter((e) => e.name === first), ...entries.filter((e) => e.name !== first)]
         : entries;

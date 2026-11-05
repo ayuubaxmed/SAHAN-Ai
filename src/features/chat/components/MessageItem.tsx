@@ -5,7 +5,7 @@ import { useTypewriter } from "../hooks/useTypewriter";
 import { formatSize } from "../attachments";
 import { speakText, stopSpeaking } from "../voice";
 import { PROVIDER_LABEL, type Attachment, type UiMessage } from "../types";
-import { favicon } from "../favicon";
+import { favicon, hostOf } from "../favicon";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Ico } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -160,21 +160,25 @@ export function AssistantItem({
           <Markdown content={text} />
         </div>
       )}
-      {m.sources && m.sources.length > 0 && !busy && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {m.sources.slice(0, 6).map((s) => (
-            <a
-              key={s.url}
-              href={s.url}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 rounded-full border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--fg)]"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={favicon(s.title)} alt="" width={14} height={14} className="rounded-sm" />
-              <span className="max-w-[10rem] truncate">{s.title}</span>
-            </a>
-          ))}
+      {m.sources && m.sources.length > 0 && !busy && !typing && (
+        <div className="mt-4">
+          <p className="mb-2 text-xs text-[var(--muted)]">{t("Ilaha")}</p>
+          <div className="flex flex-wrap gap-2">
+            {m.sources.slice(0, 8).map((s) => (
+              <a
+                key={s.url}
+                href={s.url}
+                target="_blank"
+                rel="noreferrer"
+                title={s.title}
+                className="flex items-center gap-1.5 rounded-full border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--muted)] hover:text-[var(--fg)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={favicon(hostOf(s.url))} alt="" width={14} height={14} className="rounded-sm" />
+                <span className="max-w-[10rem] truncate">{hostOf(s.url)}</span>
+              </a>
+            ))}
+          </div>
         </div>
       )}
       {m.partial && !busy && !typing && (

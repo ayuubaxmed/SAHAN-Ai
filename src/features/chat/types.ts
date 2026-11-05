@@ -1,18 +1,18 @@
-export type ModelChoice = "auto" | "groq" | "deepseek" | "free" | "gemini";
+export type ModelChoice = "auto" | "xai" | "groq" | "deepseek" | "free";
 
 export const MODEL_OPTIONS: { id: ModelChoice; label: string; hint: string }[] = [
-  { id: "auto", label: "Auto", hint: "Kan ugu fiican, web search-na wuu leeyahay" },
+  { id: "auto", label: "Auto", hint: "Kan ugu fiican, iskiis ayuu u beddelaa" },
+  { id: "xai", label: "Grok", hint: "Grok (xAI), xoog badan" },
   { id: "groq", label: "Groq", hint: "Aad u dhaqso badan" },
   { id: "deepseek", label: "DeepSeek", hint: "Xoog badan (OpenRouter)" },
   { id: "free", label: "Bilaash", hint: "Model bilaash ah (OpenRouter)" },
-  { id: "gemini", label: "Gemini", hint: "Google Gemini, web search leh" },
 ];
 
 export const PROVIDER_LABEL: Record<string, string> = {
+  xai: "Grok",
   groq: "Groq",
   deepseek: "DeepSeek",
   free: "Bilaash",
-  gemini: "Gemini",
 };
 
 export interface UiSource {

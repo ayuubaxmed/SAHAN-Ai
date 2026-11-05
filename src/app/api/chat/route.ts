@@ -31,7 +31,7 @@ const bodySchema = z.object({
   keep: z.number().int().min(0).max(500),
   userMsg: userMsgSchema.optional(),
   projectId: z.string().uuid().nullable().optional(),
-  model: z.enum(["auto", "groq", "deepseek", "free", "gemini"]).optional(),
+  model: z.enum(["auto", "xai", "groq", "deepseek", "free"]).optional(),
   search: z.boolean().optional(),
   personal: z
     .object({

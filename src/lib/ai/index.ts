@@ -1,9 +1,20 @@
-import { geminiProvider } from "./gemini";
 import { createOpenAICompatible } from "./openai-compatible";
 import { withFailover } from "./failover";
 import type { AIProvider } from "./types";
 
 const entries: { name: string; provider: AIProvider }[] = [];
+
+if (process.env.XAI_API_KEY) {
+  entries.push({
+    name: "xai",
+    provider: createOpenAICompatible({
+      name: "xAI",
+      baseUrl: "https://api.x.ai/v1",
+      apiKey: process.env.XAI_API_KEY,
+      model: process.env.XAI_MODEL ?? "grok-4.7",
+    }),
+  });
+}
 
 if (process.env.GROQ_API_KEY) {
   entries.push({
@@ -30,10 +41,6 @@ if (process.env.OPENROUTER_API_KEY) {
   if (process.env.OPENROUTER_FREE_MODEL) {
     entries.push({ name: "free", provider: createOpenAICompatible({ ...base, name: "OpenRouter Free", model: process.env.OPENROUTER_FREE_MODEL }) });
   }
-}
-
-if (process.env.GEMINI_API_KEY) {
-  entries.push({ name: "gemini", provider: geminiProvider });
 }
 
 export const ai = withFailover(entries);
