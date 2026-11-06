@@ -1,6 +1,6 @@
 import { exaSearch } from "@/lib/search/exa";
 import { getSystemPrompt } from "./prompt";
-import type { AIProvider, ChatMessage } from "./types";
+import type { AIProvider, ChatMessage, StreamOptions } from "./types";
 
 interface Config {
   name: string;
@@ -68,7 +68,7 @@ async function* sse(res: Response): AsyncGenerator<any> {
 
 export function createOpenAICompatible(cfg: Config): AIProvider {
   return {
-    async *stream(messages: ChatMessage[], extra?: string, opts) {
+    async *stream(messages: ChatMessage[], extra?: string, opts?: StreamOptions) {
       const hasImages = messages.some((m) => m.images?.length);
       const model = hasImages && cfg.visionModel ? cfg.visionModel : cfg.model;
       let tools = !!opts?.search && !!process.env.EXA_API_KEY;
