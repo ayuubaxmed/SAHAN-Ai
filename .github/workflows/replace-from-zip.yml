@@ -1,0 +1,81 @@
+name: Replace project from uploaded ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  replace-project:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded project ZIP
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("SAHAN-Ai-FARIIN-final.zip")
+
+          if not archive.exists():
+              raise SystemExit("Project ZIP not found!")
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  if item.is_dir():
+                      continue
+
+                  name = item.filename.replace("\\", "/")
+
+                  if name.startswith("/") or ".." in name.split("/"):
+                      raise SystemExit("Unsafe ZIP path detected!")
+
+                  parts = Path(name).parts
+
+                  if parts[0] == "SAHAN-Ai-main":
+                      parts = parts[1:]
+
+                  if not parts:
+                      continue
+
+                  if parts[0] in (".git", ".github"):
+                      if parts[0] == ".git":
+                          continue
+
+                  if name.endswith(".zip"):
+                      continue
+
+                  destination = Path(*parts)
+
+                  destination.parent.mkdir(
+                      parents=True,
+                      exist_ok=True
+                  )
+
+                  with z.open(item) as source:
+                      destination.write_bytes(source.read())
+
+          print("ZIP extraction completed.")
+          PY
+
+      - name: Remove uploaded ZIP
+        run: rm -f SAHAN-Ai-FARIIN-final.zip
+
+      - name: Commit extracted project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Integrate FARIIN phone OTP signup"
+            git push
+          fi
