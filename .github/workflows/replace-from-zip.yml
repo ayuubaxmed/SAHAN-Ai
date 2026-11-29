@@ -40,8 +40,8 @@ jobs:
                   if parts and parts[0] == "SAHAN-Ai-main":
                       parts = parts[1:]
 
-                  if not parts or parts[0] == ".git" or name.endswith(".zip"):
-                      continue
+                  if not parts or parts[0] == ".git" or name.endswith(".zip") or (len(parts) >= 2 and parts[0] == ".github" and parts[1] == "workflows"):
+                                 continue
 
                   dest = Path(*parts)
                   dest.parent.mkdir(parents=True, exist_ok=True)
