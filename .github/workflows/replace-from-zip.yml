@@ -9,62 +9,51 @@ permissions:
 jobs:
   replace-project:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Extract uploaded project ZIP
+      - name: Extract ZIP
         run: |
           python3 - <<'PY'
-          import zipfile
+          import glob, sys, zipfile
           from pathlib import Path
 
-          archive = Path("SAHAN-Ai-FARIIN-phone-box-fixed.zip")
+          zips = sorted(glob.glob("*.zip"))
+          if not zips:
+              sys.exit("No ZIP found in repo root")
+          print("Using", zips[0])
 
-          if not archive.exists():
-              raise SystemExit("Project ZIP not found!")
-
-          with zipfile.ZipFile(archive) as z:
+          with zipfile.ZipFile(zips[0]) as z:
               for item in z.infolist():
                   if item.is_dir():
                       continue
-
                   name = item.filename.replace("\\", "/")
-
                   if name.startswith("/") or ".." in name.split("/"):
-                      raise SystemExit("Unsafe ZIP path")
-
+                      sys.exit("Unsafe path: " + name)
                   parts = Path(name).parts
-
                   if parts and parts[0] == "SAHAN-Ai-main":
                       parts = parts[1:]
-
-                  if not parts or parts[0] == ".git" or name.endswith(".zip") or (len(parts) >= 2 and parts[0] == ".github" and parts[1] == "workflows"):
-                                 continue
-
+                  if not parts or parts[0] in (".git", ".github", "node_modules", ".next"):
+                      continue
+                  if name.endswith(".zip"):
+                      continue
                   dest = Path(*parts)
                   dest.parent.mkdir(parents=True, exist_ok=True)
-
-                  with z.open(item) as source:
-                      dest.write_bytes(source.read())
-
-          print("ZIP extraction completed")
+                  dest.write_bytes(z.read(item))
+          print("Done")
           PY
 
-      - name: Remove uploaded ZIP
-        run: rm -f SAHAN-Ai-FARIIN-phone-box-fixed.zip
+      - name: Remove ZIP
+        run: rm -f ./*.zip
 
-      - name: Commit extracted project
+      - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git add -A
-
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No changes"
           else
-            git commit -m "Enlarge phone number input field"
+            git commit -m "Update project from ZIP"
             git push
           fi
