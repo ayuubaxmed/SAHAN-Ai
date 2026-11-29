@@ -1,3 +1,4 @@
+
 name: Replace project from uploaded ZIP
 
 on:
@@ -20,10 +21,12 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          archive = Path("SAHAN-Ai-FARIIN-final.zip")
+          archive = Path("SAHAN-Ai-FARIIN-phone-input-fixed.zip")
 
           if not archive.exists():
-              raise SystemExit("Project ZIP not found!")
+              raise SystemExit(
+                  f"Project ZIP not found: {archive.name}"
+              )
 
           with zipfile.ZipFile(archive) as z:
               for item in z.infolist():
@@ -43,9 +46,8 @@ jobs:
                   if not parts:
                       continue
 
-                  if parts[0] in (".git", ".github"):
-                      if parts[0] == ".git":
-                          continue
+                  if parts[0] == ".git":
+                      continue
 
                   if name.endswith(".zip"):
                       continue
@@ -64,7 +66,7 @@ jobs:
           PY
 
       - name: Remove uploaded ZIP
-        run: rm -f SAHAN-Ai-FARIIN-final.zip
+        run: rm -f SAHAN-Ai-FARIIN-phone-input-fixed.zip
 
       - name: Commit extracted project
         run: |
