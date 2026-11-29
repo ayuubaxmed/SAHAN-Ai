@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { isRateLimited } from "@/lib/security/rate-limit";
+import { checkTicket } from "@/lib/otp-ticket";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
   requestId: z.string().regex(/^[0-9a-f-]{36}$/i),
+  ticket: z.string().min(20).max(100),
   phone: z.string().regex(/^\+[1-9]\d{7,14}$/),
   code: z.string().regex(/^\d{6}$/),
   name: z.string().trim().min(2).max(80),
@@ -18,13 +20,16 @@ export async function POST(req: Request) {
   if (isRateLimited(`f-verify:${ip}`)) return Response.json({ error: "Xaqiijin badan ayaa la isku dayay. Sug." }, { status: 429 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Xogta xaqiijintu sax ma aha." }, { status: 400 });
-  const { requestId, phone, code, name, password } = parsed.data;
+  const { requestId, ticket, phone, code, name, password } = parsed.data;
   const base = process.env.FARRIIN_API_BASE_URL?.replace(/\/+$/, "");
   const key = process.env.FARRIIN_API_KEY;
   const secret = process.env.FARRIIN_API_SECRET;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const adminKey = process.env.SUPABASE_SECRET_KEY;
   if (!base || !key || !secret || !url || !adminKey) return Response.json({ error: "Server-ka weli si buuxda looma dejin." }, { status: 503 });
+
+  // requestId waa in uu u dirmay lambarkan (ka hortag: lambar qof kale oo aan kaaga ahayn)
+  if (!checkTicket(requestId, phone, ticket)) return Response.json({ error: "Xogta xaqiijintu sax ma aha." }, { status: 400 });
 
   try {
     const check = await fetch(`${base}/api/v1/otp/verify`, {
