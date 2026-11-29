@@ -1,5 +1,4 @@
-
-name: Replace project from uploaded ZIP
+name: Replace project from ZIP
 
 on:
   workflow_dispatch:
@@ -21,12 +20,10 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          archive = Path("SAHAN-Ai-FARIIN-phone-input-fixed.zip")
+          archive = Path("SAHAN-Ai-FARIIN-phone-box-fixed.zip")
 
           if not archive.exists():
-              raise SystemExit(
-                  f"Project ZIP not found: {archive.name}"
-              )
+              raise SystemExit("Project ZIP not found!")
 
           with zipfile.ZipFile(archive) as z:
               for item in z.infolist():
@@ -36,37 +33,27 @@ jobs:
                   name = item.filename.replace("\\", "/")
 
                   if name.startswith("/") or ".." in name.split("/"):
-                      raise SystemExit("Unsafe ZIP path detected!")
+                      raise SystemExit("Unsafe ZIP path")
 
                   parts = Path(name).parts
 
-                  if parts[0] == "SAHAN-Ai-main":
+                  if parts and parts[0] == "SAHAN-Ai-main":
                       parts = parts[1:]
 
-                  if not parts:
+                  if not parts or parts[0] == ".git" or name.endswith(".zip"):
                       continue
 
-                  if parts[0] == ".git":
-                      continue
-
-                  if name.endswith(".zip"):
-                      continue
-
-                  destination = Path(*parts)
-
-                  destination.parent.mkdir(
-                      parents=True,
-                      exist_ok=True
-                  )
+                  dest = Path(*parts)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
 
                   with z.open(item) as source:
-                      destination.write_bytes(source.read())
+                      dest.write_bytes(source.read())
 
-          print("ZIP extraction completed.")
+          print("ZIP extraction completed")
           PY
 
       - name: Remove uploaded ZIP
-        run: rm -f SAHAN-Ai-FARIIN-phone-input-fixed.zip
+        run: rm -f SAHAN-Ai-FARIIN-phone-box-fixed.zip
 
       - name: Commit extracted project
         run: |
@@ -78,6 +65,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Integrate FARIIN phone OTP signup"
+            git commit -m "Enlarge phone number input field"
             git push
           fi
